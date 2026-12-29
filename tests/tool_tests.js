@@ -1384,3 +1384,20 @@ test('T56 nuovi nemici: seme, formule dei grafici, limiti, copia, eliminazione, 
   assert.deepEqual(row('RD_Iron_110'), ['Ogun', 7000]); assert.equal(row('BrotherPickaxe'), null);
   db.close();
 });
+
+test('T57 danno dei proiettili: lettura, controlli, effetti e nemici che li usano', async () => {
+  const { readDamage } = require('../scripts/new_enemies.js'), { pdEffect, pdUsers } = require('../new_enemies.js');
+  const f = path.join(tmp, 'pd.json'), write = damage => fs.writeFileSync(f, JSON.stringify({ source: 'prova', projectiles: [{ id: 'P', group: 'G', weapons: ['Laser'], damage }] }));
+  assert.deepEqual(readDamage(path.join(tmp, 'manca.json')).projectiles, []);
+  write({ SHIELD: 4, HULL: 0 }); assert.equal(readDamage(f).projectiles[0].damage.SHIELD, 4);
+  for (const bad of [{ BOH: 1 }, { HULL: -1 }, { HULL: 'x' }]) { write(bad); assert.throws(() => readDamage(f), /non valido/); }
+  assert.deepEqual([undefined, 1, 0, 4, 0.3].map(pdEffect), ['', '', 'immune', 'più danno', 'meno danno']);
+  const en = [{ id: 'a', MainWeapon: 'Laser', RocketsPerLaunch: 0 }, { id: 'b', MainWeapon: 'GatlingIron', RocketsPerLaunch: 1 }];
+  assert.deepEqual([pdUsers({ weapons: ['Laser'] }, en), pdUsers({ weapons: ['Rocket'] }, en), pdUsers({}, en)].map(x => x.map(e => e.id)), [['a'], ['b'], []]);
+  const r = await api('GET', '/api/projectile-damage', null, AUTH);
+  assert.equal(r.status, 200); assert.equal(r.json.projectiles.length, 26);
+  assert.deepEqual(r.json.projectiles.find(p => p.id === 'Laser').damage, { SHIELD: 4, HULL: 0.3, ORGANIC: 1.5, GHOST: 0 });
+  const { FIELDS } = require('../scripts/new_enemies.js');
+  for (const w of FIELDS.find(f => f.key === 'MainWeapon').options) assert.equal(r.json.projectiles.filter(p => p.weapons.includes(w)).length, 1, w);
+  assert.equal((await api('PUT', '/api/projectile-damage', {}, AUTH)).status, 404, 'sola lettura');
+});

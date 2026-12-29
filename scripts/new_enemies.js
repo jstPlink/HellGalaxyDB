@@ -10,6 +10,7 @@
 //   POST   /api/new-enemies/:id/revert
 //   POST   /api/new-enemies/reset-all
 //   DELETE /api/new-enemies/:id            solo per i nemici aggiunti dall'app
+//   GET    /api/projectile-damage          data/projectile_damage.json, sola lettura (scheda Danno proiettili)
 // Non scrive su Unreal.
 'use strict';
 const fs = require('fs');
@@ -111,6 +112,19 @@ function migrate(db, jsonPath = JSON_PATH) {
   return new Set(rows.map(r => r.id));
 }
 
+// Moltiplicatori di danno dei proiettili per bersaglio, letti da Unreal. Una voce assente vale 1 nel gioco, 0 = immune.
+const DAMAGE_PATH = path.join(__dirname, '..', 'data', 'projectile_damage.json');
+const DAMAGE_TARGETS = ['SHIELD', 'HULL', 'ORGANIC', 'GHOST']; // ENTDamageBodyType
+function readDamage(file = DAMAGE_PATH) {
+  if (!fs.existsSync(file)) return { source: '', projectiles: [] };
+  const d = JSON.parse(fs.readFileSync(file, 'utf8'));
+  for (const p of d.projectiles) {
+    if (!p.id || !p.group) throw new Error('data/projectile_damage.json: riga senza id o group');
+    for (const [k, v] of Object.entries(p.damage)) if (!DAMAGE_TARGETS.includes(k) || !(v >= 0)) throw new Error(`data/projectile_damage.json, ${p.id}: ${k} non valido`);
+  }
+  return d;
+}
+
 function create({ db, sendJson, readJsonBody }) {
   const seeded = migrate(db);
   const now = () => new Date().toISOString();
@@ -126,6 +140,7 @@ function create({ db, sendJson, readJsonBody }) {
   // true se la richiesta è stata gestita qui
   return async function handle(req, res, urlPath) {
     const base = '/api/new-enemies';
+    if (urlPath === '/api/projectile-damage' && req.method === 'GET') { sendJson(res, 200, readDamage()); return true; }
     if (urlPath === base && req.method === 'GET') return done(res);
     if (urlPath === base && req.method === 'POST') {
       const b = await readJsonBody(req), id = String(b.id || '').trim();
@@ -165,4 +180,4 @@ function create({ db, sendJson, readJsonBody }) {
   };
 }
 
-module.exports = { create, migrate, check, nameFaction, nameProblem, FIELDS, JSON_PATH };
+module.exports = { create, migrate, check, nameFaction, nameProblem, FIELDS, JSON_PATH, readDamage };

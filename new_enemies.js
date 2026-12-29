@@ -93,7 +93,29 @@ function renderNewEnemies(){
   renderEnemyThreatChart(rows, 'neThreatChart', 'neClassLegend');
   renderEnemyScatterChart(rows, 'neScatterChart');
 }
-function neRenderPage(page){ if(page !== 'newenemies') return false; renderNewEnemies(); return true; }
+function neRenderPage(page){ if(page === 'projdamage') renderProjectileDamage(); else if(page === 'newenemies') renderNewEnemies(); else return false; return true; }
+
+/* ---- DATABASE › Danno proiettili (sola lettura): quanto vale un colpo su ogni tipo di bersaglio ---- */
+const PD_TARGETS = [['SHIELD', 'Scudo'], ['HULL', 'Scafo'], ['ORGANIC', 'Creature'], ['GHOST', 'Fantasmi']];
+let PD = { source: '', projectiles: [] }, pdUi = { search: '' };
+async function loadProjectileDamage(){ PD = await apiGet('/api/projectile-damage'); }
+// Effetto del moltiplicatore: più danno, meno danno, immune o danno pieno.
+function pdEffect(v){ return v === undefined || v === 1 ? '' : v === 0 ? 'immune' : v > 1 ? 'più danno' : 'meno danno'; }
+function pdCell(v){
+  const e = pdEffect(v), c = { 'più danno': 'var(--good)', 'meno danno': 'var(--r-legendary)', immune: 'var(--danger)' }[e];
+  return '<td class="num-cell nowrap qe-first" title="' + (v === undefined ? 'Non indicato nei dati: il gioco usa 1' : e || 'danno pieno') + '"' + (c ? ' style="color:' + c + ';font-weight:600"' : '') + '>&times; ' + qeNum(v === undefined ? 1 : v, 2) + (e ? ' <span class="qe-dim">' + e + '</span>' : '') + '</td>';
+}
+// Nuovi nemici che sparano questo proiettile ("weapons" = chiavi del catalogo armi).
+function pdUsers(p, enemies){ const w = p.weapons || []; return enemies.filter(e => w.includes(e.MainWeapon) || (e.RocketsPerLaunch > 0 && w.includes('Rocket'))); }
+function renderProjectileDamage(){
+  const root = document.getElementById('panel-projdamage'), q = pdUi.search.trim().toLowerCase(), hit = p => !q || JSON.stringify([p.id, p.name, p.group, pdUsers(p, NE.items).map(e => [e.id, e.Name])]).toLowerCase().includes(q);
+  const groups = [...new Set(PD.projectiles.map(p => p.group))], rows = PD.projectiles.filter(hit);
+  qeKeepFocus(root, '<div class="toolbar">' + qeSearch('pdSearch', 'Cerca proiettile o nemico&hellip;', pdUi.search)
+    + '<span class="qe-dim">Danno di un colpo = danno dell\'arma &times; il valore del bersaglio. &times; 1 è il danno pieno, &times; 0 nessun danno. Vale per il giocatore e per i nemici. Quando lo scudo cede, il danno rimasto passa al corpo con il valore del corpo. Valori letti dal gioco, sola lettura.</span></div>'
+    + (groups.map(g => { const r = rows.filter(p => p.group === g); return !r.length ? '' : '<h3 class="qe-h">' + escapeHtml(g) + '</h3><div class="table-shell"><div class="table-scroll"><table class="qe-table"><thead><tr><th>Proiettile</th>' + PD_TARGETS.map(t => '<th class="qe-first">' + t[1] + '</th>').join('') + '<th class="qe-first">Nuovi nemici che lo usano</th></tr></thead><tbody>'
+      + r.map(p => '<tr><td><strong>' + escapeHtml(p.name || p.id) + '</strong>' + (p.name ? '<div class="qe-dim mono">' + escapeHtml(p.id) + '</div>' : '') + '</td>' + PD_TARGETS.map(t => pdCell(p.damage[t[0]])).join('') + '<td class="qe-first">' + (pdUsers(p, NE.items).map(e => escapeHtml(e.Name || e.id)).join(', ') || '—') + '</td></tr>').join('') + '</tbody></table></div></div>'; }).join('')
+      || '<div class="qe-note">' + (PD.projectiles.length ? 'Nessun proiettile trovato.' : 'Dati non ancora letti dal gioco.') + '</div>'));
+}
 
 // Invia una modifica e ridisegna; se il server la rifiuta mostra il motivo.
 async function neSend(url, method, body){
@@ -132,6 +154,7 @@ async function neAction(a, id){
 }
 function neInit(){
   const p = document.getElementById('panel-newenemies');
+  document.getElementById('panel-projdamage').addEventListener('input', e => { if(e.target.id === 'pdSearch'){ pdUi.search = e.target.value; renderProjectileDamage(); } });
   p.addEventListener('input', e => {
     const k = e.target.dataset.nf;
     if(k && neUi.form){ neUi.form[k] = e.target.value; if(k === 'kind') neUi.form.who = e.target.value === 'raider' ? 'Iron' : ''; if(k !== 'num') neFormNumber(neUi.form); else if(/^[012]\d\d$/.test(e.target.value)) neUi.form.cls = e.target.value[0]; renderNewEnemies(); return; }
@@ -144,4 +167,4 @@ function neInit(){
     else if(td && !e.target.closest('input,select')) neEdit(td, id, NE.fields.find(f => f.key === td.dataset.k));
   });
 }
-if(typeof module !== 'undefined') module.exports = { neStats, neWeaponClass, neNextNumber, neFormName };
+if(typeof module !== 'undefined') module.exports = { neStats, neWeaponClass, neNextNumber, neFormName, pdEffect, pdUsers };
