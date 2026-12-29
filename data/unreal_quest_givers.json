@@ -1,0 +1,291 @@
+{
+ "readAt": "2026-12-29",
+ "givers": {
+  "QGS0-SY00Q05": {
+   "level": "Limbo_v2",
+   "placed": 1,
+   "global": true,
+   "quests": [
+    "QMIN00",
+    "SY00Q05"
+   ]
+  },
+  "QGS0-SY00Q06": {
+   "level": "Limbo_v2",
+   "placed": 1,
+   "global": true,
+   "quests": [
+    "SY00Q06"
+   ]
+  },
+  "QGS0Global": {
+   "level": "Limbo_v2",
+   "placed": 1,
+   "global": true,
+   "quests": [
+    "SY00Q00",
+    "SY00Q01",
+    "SY00Q02",
+    "SY00Q03",
+    "SY00Q04",
+    "SY00Q07",
+    "SY00Q08",
+    "SY00Q09",
+    "SY00Q10",
+    "SY00Q11",
+    "SY00Q12",
+    "SY00Q13"
+   ]
+  },
+  "QGS1-GoldStand": {
+   "level": "TheCore",
+   "placed": 1,
+   "global": true,
+   "quests": [
+    "QMIN12",
+    "SY01Q12",
+    "SY01Q14"
+   ]
+  },
+  "QGS1-IronStand": {
+   "level": "TheCore",
+   "placed": 1,
+   "global": true,
+   "quests": [
+    "QMIN13",
+    "SY01Q12",
+    "SY01Q13",
+    "SY01Q21"
+   ]
+  },
+  "QGS1-LayOff": {
+   "level": "TheCore",
+   "placed": 1,
+   "global": true,
+   "quests": [
+    "SY01Q11"
+   ]
+  },
+  "QGS1-OldJoe": {
+   "level": "TheCore",
+   "placed": 1,
+   "global": true,
+   "quests": [
+    "QMIN01",
+    "QMIN02",
+    "QMIN03",
+    "QMIN11",
+    "SY01Q01",
+    "SY01Q02",
+    "SY01Q03",
+    "SY01Q04"
+   ]
+  },
+  "QGS1-SSCrystal": {
+   "level": "TheCore",
+   "placed": 1,
+   "global": true,
+   "quests": [
+    "QMIN04",
+    "QMIN08",
+    "SY01Q26"
+   ]
+  },
+  "QGS1-SSEmerald": {
+   "level": "TheCore",
+   "placed": 1,
+   "global": true,
+   "quests": [
+    "QMIN06",
+    "SY01Q10",
+    "SY01Q31"
+   ]
+  },
+  "QGS1-SSGalilean": {
+   "level": "TheCore",
+   "placed": 1,
+   "global": true,
+   "quests": [
+    "QMIN07",
+    "SY01Q15",
+    "SY01Q24",
+    "SY01Q28",
+    "SY01Q29",
+    "SY01Q30"
+   ]
+  },
+  "QGS1-SSMarianan": {
+   "level": "TheCore",
+   "placed": 1,
+   "global": true,
+   "quests": [
+    "QMIN05",
+    "QMIN09",
+    "QMIN10",
+    "SY01Q17",
+    "SY01Q23",
+    "SY01Q27"
+   ]
+  },
+  "QGS1-SSOpaleum": {
+   "level": "TheCore",
+   "placed": 1,
+   "global": true,
+   "quests": [
+    "SY01Q18"
+   ]
+  },
+  "QGS1-SSSapphirum": {
+   "level": "TheCore",
+   "placed": 1,
+   "global": true,
+   "quests": [
+    "SY01Q25"
+   ]
+  },
+  "QGS1Global": {
+   "level": "TheCore",
+   "placed": 1,
+   "global": true,
+   "quests": [
+    "SY01Q00",
+    "SY01Q05",
+    "SY01Q06",
+    "SY01Q07",
+    "SY01Q08",
+    "SY01Q09",
+    "SY01Q16",
+    "SY01Q19",
+    "SY01Q20",
+    "SY01Q22",
+    "SY01Q32",
+    "SY01Q33",
+    "SY01Q34",
+    "SY01Q35",
+    "SY01Q36"
+   ]
+  },
+  "QGS2Global": {
+   "level": "TheHole",
+   "placed": 1,
+   "global": true,
+   "quests": [
+    "SY02Q00",
+    "SY02Q01",
+    "SY02Q02",
+    "SY02Q03",
+    "SY02Q04",
+    "SY02Q05",
+    "SY02Q06",
+    "SY02Q17",
+    "SY02Q18",
+    "SY02Q19",
+    "SY02Q20",
+    "SY02Q21",
+    "SY02Q22",
+    "SY02Q23",
+    "SY02Q24",
+    "SY02QGold",
+    "SY02QIron"
+   ]
+  },
+  "QGS2IronMoon": {
+   "level": "TheHole",
+   "placed": 3,
+   "global": false,
+   "quests": [
+    "SY02Q09",
+    "SY02Q10",
+    "SY02Q11",
+    "SY02Q12"
+   ]
+  },
+  "QGS2Mutoid": {
+   "level": "TheHole",
+   "placed": 1,
+   "global": false,
+   "quests": [
+    "SY02Q07",
+    "SY02Q08"
+   ]
+  },
+  "QGS2Sesamus": {
+   "level": "TheHole",
+   "placed": 3,
+   "global": false,
+   "quests": [
+    "SY02Q13",
+    "SY02Q14",
+    "SY02Q15",
+    "SY02Q16"
+   ]
+  },
+  "QGS3-Equilibrium": {
+   "level": "NeterunianTree",
+   "placed": 1,
+   "global": true,
+   "quests": [
+    "SY03Q11",
+    "SY03Q13",
+    "SY03Q14",
+    "SY03Q15",
+    "SY03Q16",
+    "SY03Q17",
+    "SY03Q18",
+    "SY03Q19",
+    "SY03Q20"
+   ]
+  },
+  "QGS3-Macbeth": {
+   "level": "NeterunianTree",
+   "placed": 1,
+   "global": true,
+   "quests": [
+    "SY03Q06",
+    "SY03Q07",
+    "SY03Q08",
+    "SY03Q09",
+    "SY03Q10",
+    "SY03Q12",
+    "SY03Q21"
+   ]
+  },
+  "QGS3Global": {
+   "level": "NeterunianTree",
+   "placed": 1,
+   "global": true,
+   "quests": [
+    "SY03Q00",
+    "SY03Q01",
+    "SY03Q02",
+    "SY03Q03",
+    "SY03Q04",
+    "SY03Q05",
+    "SY03Q22"
+   ]
+  },
+  "QGS4Global": {
+   "level": "Kingdom",
+   "placed": 1,
+   "global": true,
+   "quests": [
+    "SY01Q32",
+    "SY04Q00",
+    "SY04Q01",
+    "SY04Q02",
+    "SY04Q03",
+    "SY04Q04",
+    "SY04Q05",
+    "SY04Q06",
+    "SY04Q07",
+    "SY04Q08",
+    "SY04Q09",
+    "SY04Q10"
+   ]
+  }
+ },
+ "doubles": {
+  "SY01Q12": "EV_CC_CUT_HARU_DIALOGUE",
+  "SY01Q32": "EV_QE_SY04Q06"
+ }
+}

@@ -78,6 +78,15 @@ if (!tableExists('enemies')) {
   process.exit(1);
 }
 
+// Identities (foglio HS - Identities + confronto con Unreal): se la tabella manca o è vuota
+// si riempie da data/identities.json, così basta avviare il server.
+const identitiesMigration = require('./scripts/migrate_identities_to_db');
+identitiesMigration.createTable(db);
+if (!db.prepare('SELECT COUNT(*) AS n FROM identities').get().n && fs.existsSync(identitiesMigration.JSON_PATH)) {
+  try { console.log(`Identities importate: ${identitiesMigration.migrateIdentities(db).inserted}`); }
+  catch (e) { console.error('ATTENZIONE: importazione delle identities non riuscita: ' + e.message); }
+}
+
 // La tabella entities viene creata anche da scripts/migrate_entities_to_db.js
 // (che la popola dal CSV); qui basta che esista, anche vuota.
 // Tab "Modules" del foglio (tutte le sezioni, tutte le colonne) e dati letti da Unreal (SMDA_).
@@ -162,6 +171,10 @@ const stmts = {
   getEnemy: db.prepare('SELECT * FROM enemies WHERE id = ?'),
   updateEnemy: db.prepare('UPDATE enemies SET current_json=?, updated_at=? WHERE id=?'),
   resetAllEnemies: db.prepare('UPDATE enemies SET current_json = original_json, updated_at = ?'),
+  allIdentities: db.prepare('SELECT * FROM identities ORDER BY rowid'),
+  getIdentity: db.prepare('SELECT * FROM identities WHERE id = ?'),
+  updateIdentity: db.prepare('UPDATE identities SET current_json=?, updated_at=? WHERE id=?'),
+  resetAllIdentities: db.prepare('UPDATE identities SET current_json = original_json, updated_at = ?'),
   allEntities: db.prepare('SELECT * FROM entities ORDER BY rowid'),
   getEntity: db.prepare('SELECT * FROM entities WHERE id = ?'),
   insertEntity: db.prepare('INSERT INTO entities (id, current_json, original_json, updated_at) VALUES (?, ?, ?, ?)'),
@@ -305,6 +318,38 @@ function revertEnemy(id) {
 
 function resetAllEnemiesFn() {
   stmts.resetAllEnemies.run(new Date().toISOString());
+}
+
+/* ============================== IDENTITIES ============================== */
+// Si modificano solo questi campi; gli altri (id, scheda, Blueprint, GUID...) identificano la riga.
+const IDENTITY_EDITABLE = ['Label', 'Type', 'IdentityWidget', 'ReachPointBehaviour', 'Faction', 'UtilizzoInEditor', 'RuoloOutpost'];
+const IDENTITY_ROLES = ['', 'Turret', 'Generator', 'EnemyAnchor', 'Interactable']; // ruolo nelle catene di Outpost Conquest
+const IDENTITY_USAGE = ['utilizzato', 'inutilizzato', 'da_verificare'];
+
+function getAllIdentities() {
+  const items = [], originals = {};
+  for (const row of stmts.allIdentities.all()) {
+    const { current, original } = rowToPayload(row);
+    items.push(current);
+    originals[row.id] = original;
+  }
+  return { items, originals };
+}
+
+function updateIdentity(id, fields) {
+  const row = stmts.getIdentity.get(id);
+  if (!row) return null;
+  const current = JSON.parse(row.current_json);
+  for (const k of IDENTITY_EDITABLE) if (k in fields) current[k] = String(fields[k] ?? '');
+  stmts.updateIdentity.run(JSON.stringify(current), new Date().toISOString(), id);
+  return rowToPayload(stmts.getIdentity.get(id));
+}
+
+function revertIdentity(id) {
+  const row = stmts.getIdentity.get(id);
+  if (!row) return null;
+  stmts.updateIdentity.run(row.original_json, new Date().toISOString(), id);
+  return rowToPayload(stmts.getIdentity.get(id));
 }
 
 /* ============================== ENTITIES ============================== */
@@ -626,6 +671,7 @@ function serveStatic(req, res, urlPath) {
       headers['Cache-Control'] = 'no-cache';
       data = Buffer.from(data.toString('utf8').replace('<p id="appVersion"></p>', '<p id="appVersion">' + (APP_VERSION ? 'v' + APP_VERSION : '') + '</p>'), 'utf8');
     }
+    if (['quest_enemy.js', 'outpost_conquest.js'].includes(relPosix)) headers['Cache-Control'] = 'no-cache';
     res.writeHead(200, headers);
     res.end(data);
   });
@@ -633,6 +679,10 @@ function serveStatic(req, res, urlPath) {
 
 // Tab CargoItemsAndLoots e Items del foglio (importazione esatta + lettura da Unreal in sola lettura).
 const tabsHandler = require('./scripts/tabs_server')({ db, sendJson, readJsonBody, SheetError, UnrealError: unreal.UnrealError, unrealRead, fs, purgeTombstones: () => rowsAdmin.purgeTombstones() });
+// Quest, passi e archetipi dei nemici (schede DATABASE › Quest ed Enemies)
+const questEnemy = require('./scripts/quest_enemy').create({ db, sendJson, readJsonBody });
+// Catene di eventi per la conquista degli avamposti (scheda DATABASE › Outpost Conquest)
+const outpostConquest = require('./scripts/outpost_conquest').create({ db, sendJson, readJsonBody });
 // Righe nuove/eliminate dall'app (ENTITIES, MODULES, CARGO/LOOT, ITEMS)
 const translations = require('./scripts/translations')({ db, sendJson, readJsonBody });
 const unlockConditions = require('./scripts/unlock_conditions')({ db, sendJson, readJsonBody });
@@ -664,7 +714,7 @@ try { APP_VERSION = fs.readFileSync(path.join(__dirname, 'VERSION'), 'utf8').tri
 // Nessun blocco: chi modifica non viene mai fermato (decisione dell'utente, 2026-10-08).
 const changeLog = []; let changeRev = 0;
 const CHANGE_LABELS = [[/^\/api\/import\/(bundle|delta)/, 'i dati (inviati dall\'app locale)'], [/^\/api\/entities/, 'ENTITIES'], [/^\/api\/modules-sheet/, 'MODULES'], [/^\/api\/tabs\/cargo/, 'CARGO/LOOT'], [/^\/api\/tabs\/items/, 'ITEMS'],
-  [/^\/api\/grid\/entities/, 'Localization Master › Entities'], [/^\/api\/grid\/([a-z]+)/, 'Localization/Events'], [/^\/api\/(modules|enemies|producers)/, 'DATABASE'], [/^\/api\/sync\/pull\/(entities|modules|tab|grid)/, 'importazione dal foglio']];
+  [/^\/api\/grid\/entities/, 'Localization Master › Entities'], [/^\/api\/grid\/([a-z]+)/, 'Localization/Events'], [/^\/api\/(modules|enemies|identities|producers|quests|quest-steps|quest-enemy|archetypes|outpost-conquest)/, 'DATABASE'], [/^\/api\/sync\/pull\/(entities|modules|tab|grid)/, 'importazione dal foglio']];
 function recordChange(req, urlPath, queryString, status) {
   if (status >= 400 || req.method === 'GET') return;
   if (/^\/api\/(agent|project-update|unreal|users|remote)\b/.test(urlPath) || /^\/api\/sync\/unreal/.test(urlPath)) return;
@@ -693,6 +743,11 @@ const HISTORY_SNAP = [
   ['ITEMS', "SELECT id, current_json AS j FROM sheet_rows WHERE tab = 'items'"],
   ['DATABASE › moduli', 'SELECT id, current_json AS j FROM modules'],
   ['DATABASE › enemies', 'SELECT id, current_json AS j FROM enemies'],
+  ['DATABASE › quest', 'SELECT id, current_json AS j FROM quests'],
+  ['DATABASE › passi quest', 'SELECT id, current_json AS j FROM quest_steps'],
+  ['DATABASE › outpost conquest', 'SELECT id, current_json AS j FROM outpost_conquest'],
+  ['DATABASE › archetipi nemici', 'SELECT id, current_json AS j FROM archetypes'],
+  ['DATABASE › identities', 'SELECT id, current_json AS j FROM identities'],
 ];
 const HISTORY_MAX_DETAIL = 500; // oltre, una sola riga di riepilogo (es. importazioni complete)
 function takeHistorySnapshot() {
@@ -913,6 +968,9 @@ const server = http.createServer(async (req, res) => {
       return sendJson(res, 200, { ok: true });
     }
 
+    if (await questEnemy(req, res, urlPath)) return;
+    if (await outpostConquest(req, res, urlPath)) return;
+
     if (urlPath === '/api/enemies' && req.method === 'GET') {
       return sendJson(res, 200, getAllEnemies());
     }
@@ -930,6 +988,27 @@ const server = http.createServer(async (req, res) => {
     if (urlPath === '/api/enemies/reset-all' && req.method === 'POST') {
       resetAllEnemiesFn();
       return sendJson(res, 200, getAllEnemies());
+    }
+
+    if (urlPath === '/api/identities' && req.method === 'GET') {
+      return sendJson(res, 200, getAllIdentities());
+    }
+    if ((m = urlPath.match(/^\/api\/identities\/([^/]+)$/)) && req.method === 'PUT') {
+      const fields = (await readJsonBody(req)).fields || {};
+      if ('UtilizzoInEditor' in fields && !IDENTITY_USAGE.includes(fields.UtilizzoInEditor)) return sendJson(res, 400, { error: 'stato di utilizzo non valido' });
+      if ('RuoloOutpost' in fields && !IDENTITY_ROLES.includes(fields.RuoloOutpost)) return sendJson(res, 400, { error: 'ruolo non valido' });
+      const result = updateIdentity(decodeURIComponent(m[1]), fields);
+      if (!result) return sendJson(res, 404, { error: 'identity non trovata' });
+      return sendJson(res, 200, result);
+    }
+    if ((m = urlPath.match(/^\/api\/identities\/([^/]+)\/revert$/)) && req.method === 'POST') {
+      const result = revertIdentity(decodeURIComponent(m[1]));
+      if (!result) return sendJson(res, 404, { error: 'identity non trovata' });
+      return sendJson(res, 200, result);
+    }
+    if (urlPath === '/api/identities/reset-all' && req.method === 'POST') {
+      stmts.resetAllIdentities.run(new Date().toISOString());
+      return sendJson(res, 200, getAllIdentities());
     }
 
     if (urlPath === '/api/entities' && req.method === 'GET') {

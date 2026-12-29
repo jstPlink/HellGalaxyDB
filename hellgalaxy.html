@@ -11,7 +11,7 @@
     --border-soft: #1f262c;
     --text: #e7ecf0;
     --text-dim: #8d99a3;
-    --text-faint: #5c6870;
+    --text-faint: #84909a;
     --accent: #43d6d1;
     --accent-dim: #2a8f8c;
     --accent-ink: #05201f;
@@ -566,12 +566,15 @@
   #userBtn.btn{ border-radius:8px; font-size:13.5px; font-weight:600; padding:0 16px 0 6px; border-color:var(--border); }
   html[data-theme="sheets"] #userBtn.btn{ border-color:#9aa0a6; }
   html[data-theme="sheets"] .tab.active{ background:#e6f4ea; border-color:#188038; color:#137333; }
-  .tab.temp{ background:#fff3b0 !important; border-color:#e0b400 !important; color:#5c4a00 !important; }
-  .tab.temp.active{ box-shadow: inset 0 -3px 0 #b88a00; font-weight:600; }
-  .th-temp, .td-temp{ background:#fff3b0 !important; color:#5c4a00 !important; }
-  .loc-col{ background:#e7f4fc !important; color:#0b3a52 !important; }
-  .btn.temp, .chip.temp{ background:#fff3b0 !important; border-color:#e0b400 !important; color:#5c4a00 !important; }
-  .btn.temp:hover, .chip.temp:hover{ background:#ffe97a !important; }
+  /* Colori di evidenza (giallo = provvisorio, azzurro = testi modificabili): scuri nel tema scuro, chiari in "Fogli Google" */
+  :root{ --temp-bg:#3b3213; --temp-bg-hover:#4a3f18; --temp-border:#a88a1c; --temp-text:#f2d675; --loc-bg:#17303d; --loc-text:#cfe8f5; }
+  html[data-theme="sheets"]{ --temp-bg:#fff3b0; --temp-bg-hover:#ffe97a; --temp-border:#e0b400; --temp-text:#5c4a00; --loc-bg:#e7f4fc; --loc-text:#0b3a52; }
+  .tab.temp{ background:var(--temp-bg) !important; border-color:var(--temp-border) !important; color:var(--temp-text) !important; }
+  .tab.temp.active{ box-shadow: inset 0 -3px 0 var(--temp-border); font-weight:600; }
+  .th-temp, .td-temp{ background:var(--temp-bg) !important; color:var(--temp-text) !important; }
+  .loc-col{ background:var(--loc-bg) !important; color:var(--loc-text) !important; }
+  .btn.temp, .chip.temp{ background:var(--temp-bg) !important; border-color:var(--temp-border) !important; color:var(--temp-text) !important; }
+  .btn.temp:hover, .chip.temp:hover{ background:var(--temp-bg-hover) !important; }
   .section-tab{ border:2px solid var(--border); background: var(--surface-2); box-shadow:0 1px 3px rgba(0,0,0,.25); }
   .tab{ border:1px solid var(--border); background: var(--surface-2); border-radius:8px; top:0; }
   .tab.active{ border:2px solid var(--accent); background: var(--surface); }
@@ -638,48 +641,16 @@
 
   <section class="panel" id="panel-settings" hidden></section>
 
-  <section class="panel" id="panel-quest" hidden>
-    <div class="stats" id="questStats"></div>
-    <div class="toolbar">
-      <div class="search">
-        <svg width="14" height="14" viewBox="0 0 24 24" fill="none"><circle cx="11" cy="11" r="7" stroke="currentColor" stroke-width="2"/><path d="M21 21l-4-4" stroke="currentColor" stroke-width="2" stroke-linecap="round"/></svg>
-        <input type="text" class="searchInput" id="questSearch" placeholder="Cerca per titolo o ID&hellip;">
-      </div>
-      <div class="chips" id="questChapterChips"></div>
-      <div class="chips" id="questLabelChips"></div>
-      <select class="selbox" id="questAreaFilter"></select>
-      <button class="chip" id="questPlaceholderToggle">Mostra placeholder</button>
-      <button class="btn primary small" id="questSyncBtn">
-        <svg width="14" height="14" viewBox="0 0 24 24" fill="none"><path d="M4 12a8 8 0 0114-5.3M20 12a8 8 0 01-14 5.3M4 6v4h4M20 18v-4h-4" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"/></svg>
-        Sincronizza
-      </button>
-    </div>
-
-    <div class="chart-card">
-      <div class="chart-head">
-        <div class="chart-title">Missioni per capitolo<span class="sub">&nbsp;&middot; numero di missioni per capitolo della trama, colorate per tipo</span></div>
-      </div>
-      <div class="chart-legend" id="questLabelLegend"></div>
-      <div class="chart-scroll"><svg id="questChapterChart"></svg></div>
-    </div>
-
-    <div class="chart-card">
-      <div class="chart-head">
-        <div class="chart-title">Ricompensa in crediti<span class="sub">&nbsp;&middot; missioni con ricompensa in crediti, ordinate per valore &mdash; colore per capitolo</span></div>
-      </div>
-      <div class="chart-legend" id="questChapterLegend"></div>
-      <div class="chart-scroll"><svg id="questCreditsChart"></svg></div>
-    </div>
-
-    <div class="table-shell">
-      <div class="table-scroll">
-        <table>
-          <thead><tr id="questThead"></tr></thead>
-          <tbody id="questTbody"></tbody>
-        </table>
-      </div>
-    </div>
-  </section>
+  <!-- Quest, archetipi/armi/calcolatore dei nemici ed Events: disegnati da quest_enemy.js -->
+  <section class="panel" id="panel-quest" hidden></section>
+  <section class="panel" id="panel-questgraph" hidden></section>
+  <section class="panel" id="panel-outpost" hidden></section>
+  <section class="panel" id="panel-outpostroles" hidden></section>
+  <section class="panel" id="panel-queststeps" hidden></section>
+  <section class="panel" id="panel-questcheck" hidden></section>
+  <section class="panel" id="panel-enemyarch" hidden></section>
+  <section class="panel" id="panel-enemyweapons" hidden></section>
+  <section class="panel" id="panel-enemycalc" hidden></section>
   <section class="panel" id="panel-stations" hidden>
     <div class="stats" id="stationStats"></div>
     <div class="toolbar">
@@ -781,6 +752,29 @@
     </div>
   </section>
 
+  <section class="panel" id="panel-identities" hidden>
+    <div class="stats" id="identityStats"></div>
+    <div class="toolbar">
+      <div class="search">
+        <svg width="14" height="14" viewBox="0 0 24 24" fill="none"><circle cx="11" cy="11" r="7" stroke="currentColor" stroke-width="2"/><path d="M21 21l-4-4" stroke="currentColor" stroke-width="2" stroke-linecap="round"/></svg>
+        <input type="text" class="searchInput" id="identitySearch" placeholder="Cerca per Blueprint, EventID, nome o GUID&hellip;">
+      </div>
+      <div class="chips" id="identityUsageChips"></div>
+      <select class="selbox" id="identitySheetFilter" title="Scheda del foglio"></select>
+      <select class="selbox" id="identityTypeFilter" title="Tipo"></select>
+      <select class="selbox" id="identityReasonFilter" title="Motivo dell'esito"></select>
+    </div>
+    <p class="hint" style="font-size:12px;color:var(--text-dim);margin:0 0 10px">Utilizzo ricavato dai riferimenti salvati negli asset e nelle mappe del progetto Unreal. Gli oggetti creati solo dal codice possono risultare inutilizzati: verificare prima di eliminare. Le modifiche restano nell'app.</p>
+    <div class="table-shell">
+      <div class="table-scroll">
+        <table>
+          <thead><tr id="identityThead"></tr></thead>
+          <tbody id="identityTbody"></tbody>
+        </table>
+      </div>
+    </div>
+  </section>
+
   <section class="panel" id="panel-entitysheet" hidden>
     <div class="stats" id="entStats"></div>
     <div class="toolbar">
@@ -870,17 +864,9 @@
     </div>
   </section>
 
-  <section class="panel" id="panel-dbevents" hidden>
-    <div class="stats" id="dbeStats"></div>
-    <div class="toolbar">
-      <button class="btn primary" id="dbeAdd">+ Nuovo tipo di evento</button>
-      <span class="hint" style="font-size:12px;color:var(--text-dim)">Tipi di evento lanciabili: nome a mano e prefisso correlato (nei nomi degli eventi compare come <span class="mono">EV_&lt;prefisso&gt;_&hellip;</span>). Le modifiche si salvano uscendo dalla cella.</span>
-    </div>
-    <div class="table-shell"><div class="table-scroll"><table>
-      <thead><tr><th>Nome evento</th><th>Prefisso</th><th></th></tr></thead>
-      <tbody id="dbeTbody"></tbody>
-    </table></div></div>
-  </section>
+  <section class="panel" id="panel-dbevents" hidden></section>
+  <section class="panel" id="panel-dbevents_used" hidden></section>
+  <section class="panel" id="panel-dbevents_actions" hidden></section>
 
   <section class="panel" id="panel-dbstations" hidden>
     <div class="stats" id="dbstStats"></div>
@@ -1014,6 +1000,8 @@
 <div class="toast" id="toast"></div>
 <div class="chart-tooltip" id="chartTooltip"></div>
 
+<script src="quest_enemy.js"></script>
+<script src="outpost_conquest.js"></script>
 <script>
 /* ============================== DATA ============================== */
 const BODY_ITEMS = [];
@@ -1035,7 +1023,8 @@ const CLASS_COLOR = {
 
 const CHAPTER_ORDER = ['0','1','2','3','4','Mining','Altro'];
 const CHAPTER_COLOR = {};
-CHAPTER_ORDER.forEach((c,i) => { CHAPTER_COLOR[c] = RARITY_COLOR[RARITY_ORDER[i]] || 'var(--text-faint)'; });
+// un colore per sistema: Limbo marrone, The Core azzurro, The Hole rosso, Neterunian Tree verde, Kingdom viola, mining grigio (variabili in quest_enemy.js)
+CHAPTER_ORDER.forEach(c => { CHAPTER_COLOR[c] = ({'0':'var(--sys-limbo)','1':'var(--sys-core)','2':'var(--sys-hole)','3':'var(--sys-tree)','4':'var(--sys-kingdom)',Mining:'var(--sys-mining)'})[c] || 'var(--text-faint)'; });
 const CHAPTER_LABEL = { '0':'Capitolo 0', '1':'Capitolo 1', '2':'Capitolo 2', '3':'Capitolo 3', '4':'Capitolo 4', Mining:'Mining', Altro:'Altro' };
 
 /* ============================== COLUMN CONFIG ============================== */
@@ -1192,6 +1181,7 @@ const SECTIONS = [
   {id:'quest', label:'Quest'},
   {id:'stations', label:'Stations'},
   {id:'enemies', label:'Enemies'},
+  {id:'identities', label:'Identities'},
   {id:'settings', label:'Impostazioni'},
 ];
 let activeSection = 'dbmodules'; // pagina di apertura: DATABASE › Moduli
@@ -1202,19 +1192,22 @@ const GROUPS = [
     {id:'d_item', label:'Item', pages:[{id:'dbitem',label:'Item'}]},
     {id:'d_collectable', label:'Collectable', pages:[{id:'dbcollectable',label:'Collectable'}]},
     {id:'d_stations', label:'Stations', pages:[{id:'dbstations',label:'Stations'}]},
-    {id:'d_events', label:'Events', gap:true, pages:[{id:'dbevents',label:'Events'}]},
+    {id:'d_quest', label:'Quest', pages:[{id:'quest',label:'Elenco'},{id:'questgraph',label:'Grafo'},{id:'queststeps',label:'Passi'},{id:'questcheck',label:'Da controllare'}]},
+    {id:'d_enemies', label:'Enemies', pages:[{id:'enemies',label:'Nemici'},{id:'enemyarch',label:'Archetipi'},{id:'enemyweapons',label:'Armi'},{id:'enemycalc',label:'Calcolatore'}]},
+    {id:'d_outpost', label:'Outpost Conquest', pages:[{id:'outpost',label:'Catene di eventi'},{id:'outpostroles',label:'Ruoli delle identities'}]},
+    {id:'d_identities', label:'Identities', temp:true, pages:[{id:'identities',label:'Identities'}]},
+    {id:'d_events', label:'Events', gap:true, pages:[{id:'dbevents',label:'Tipi di evento'},{id:'dbevents_used',label:'Eventi delle quest'},{id:'dbevents_actions',label:'Azioni dei passi'}]},
     {id:'d_loc', label:'Localization', temp:true, gap:true, showSub:true, pages:[{id:'dbloc_modules',label:'Modules'},{id:'dbloc_stations',label:'Stations'}]},
-    {id:'d_quest', label:'Quest', temp:true, pages:[{id:'quest',label:'Quest'}]},
-    {id:'d_enemies', label:'Enemies', temp:true, pages:[{id:'enemies',label:'Enemies'}]},
   ]},
   {id:'g_sheets', label:'FOGLI GOOGLE', children:[
     {id:'s_entities', label:'ENTITIES', pages:[{id:'entitysheet',label:'Entities'},{id:'modsheet',label:'Modules'},{id:'cargosheet',label:'Cargo/Loot'},{id:'itemssheet',label:'Items'}]},
     {id:'s_loc', label:'LOCALIZATION MASTER', pages:[{id:'loc_identities',label:'Identities'},{id:'loc_entities',label:'Entities'},{id:'loc_quest',label:'Quest'},{id:'loc_eventsaudio',label:'EventsAudio'}]},
     {id:'s_events', label:'EVENTS', pages:[{id:'evt_mainevents',label:'MainEvents'},{id:'evt_eventtexts',label:'EventTexts'}]},
     {id:'s_stations', label:'STATIONS', pages:[{id:'stn_locks',label:'GenericLockRules'},{id:'stn_rules',label:'SpaceStationRules'}]},
+    {id:'s_identities', label:'IDENTITIES', pages:[{id:'ids_base',label:'IdentitiesBase'},{id:'ids_zone',label:'IdentitiesZone'},{id:'ids_npc',label:'IdentitiesNPC'},{id:'ids_widgets',label:'IdentityWidgets'},{id:'ids_reach',label:'ReachPointBehaviour'},{id:'ids_carto',label:'CartographyRule'}]},
   ]},
 ];
-const PANEL_IDS = ['dbmodules','dbevents','dbstations','dbloc_stations','dbloc_modules','quest','stations','enemies','entitysheet','modsheet','cargosheet','itemssheet','loc_identities','loc_entities','loc_quest','loc_eventsaudio','evt_mainevents','evt_eventtexts','stn_locks','stn_rules','settings'];
+const PANEL_IDS = ['dbmodules','outpost','outpostroles','dbevents','dbevents_used','dbevents_actions','questgraph','queststeps','questcheck','enemyarch','enemyweapons','enemycalc','dbstations','dbloc_stations','dbloc_modules','quest','stations','enemies','identities','entitysheet','modsheet','cargosheet','itemssheet','loc_identities','loc_entities','loc_quest','loc_eventsaudio','evt_mainevents','evt_eventtexts','stn_locks','stn_rules','ids_base','ids_zone','ids_npc','ids_widgets','ids_reach','ids_carto','settings'];
 const lastPage = {};
 GROUPS.forEach(g => { if(g.children) g.pages = g.children.flatMap(c => c.pages); });
 function childOf(g, pageId){ return g && g.children && g.children.find(c => c.pages.some(p => p.id === pageId)); }
@@ -1433,7 +1426,7 @@ function isDirty(catId, id){
   return Object.keys(orig).some(k => String(cur[k] ?? '') !== String(orig[k] ?? ''));
 }
 function dirtyCountFor(catId){ return CAT_BY_ID[catId].items.filter(i => isDirty(catId, i.ID)).length; }
-function totalDirtyCount(){ return CATS.reduce((sum,c) => sum + dirtyCountFor(c.id), 0) + dirtyEnemyCount() + dirtyEntityCount() + dirtyModSheetCount() + Object.values(TAB_VIEWS).reduce((a, v) => a + v.dirtyCount(), 0); }
+function totalDirtyCount(){ return CATS.reduce((sum,c) => sum + dirtyCountFor(c.id), 0) + dirtyEnemyCount() + qeDirtyCount() + ocDirtyCount() + dirtyIdentityCount() + dirtyEntityCount() + dirtyModSheetCount() + Object.values(TAB_VIEWS).reduce((a, v) => a + v.dirtyCount(), 0); }
 
 function fmtVal(col, v){
   if(v === undefined || v === null || v === '') return '—';
@@ -2082,10 +2075,13 @@ async function revertDrawer(){
 
 async function resetAllGlobal(){
   if(totalDirtyCount() === 0) return;
-  if(!confirm("Ripristinare tutte le modifiche in tutte le categorie (incluso Enemies)? L'operazione non può essere annullata.")) return;
+  if(!confirm("Ripristinare tutte le modifiche in tutte le categorie (incluse Quest, Enemies, Identities e le catene di Outpost Conquest)? L'operazione non può essere annullata.")) return;
   try{
     await apiResetAllModules();
     if(dirtyEnemyCount() > 0) await apiResetAllEnemies();
+    if(qeDirtyCount() > 0) await apiResetAllQuestEnemy();
+    if(ocDirtyCount() > 0) await ocResetAll();
+    if(dirtyIdentityCount() > 0) await apiSend('/api/identities/reset-all', 'POST').then(setIdentities);
     if(dirtyEntityCount() > 0) await apiResetAllEntities();
     if(dirtyModSheetCount() > 0) await apiSend('/api/modules-sheet/reset-all', 'POST').then(loadModulesSheet);
     for(const v of Object.values(TAB_VIEWS)){ if(v.dirtyCount() > 0){ await apiSend('/api/tabs/' + v.tab + '/reset-all', 'POST'); await v.load(); } }
@@ -2247,18 +2243,6 @@ function openStationsSyncModal(){
   const targetHtml = csvLinkTargetHtml(csvNames);
   body.innerHTML = `
     <p><strong>${STATIONS.length}</strong> stazioni e <strong>${STATION_CATALOG.length}</strong> voci di catalogo pronte per l’invio.</p>
-    ${targetHtml}
-    <div class="callout">Questa sezione non è ancora modificabile dal tool: la sincronizzazione invierebbe i dati letti dai CSV così come sono. ${connectExplainer()}</div>
-  `;
-  wireGenericSyncModal();
-}
-
-function openQuestsSyncModal(){
-  const csvNames = ['HS - Quests - ManualQuestChains.csv', 'HS - Quests - ManualQuests.csv'];
-  const body = document.getElementById('modalBody');
-  const targetHtml = csvLinkTargetHtml(csvNames);
-  body.innerHTML = `
-    <p><strong>${QUESTS.length}</strong> missioni pronte per l’invio.</p>
     ${targetHtml}
     <div class="callout">Questa sezione non è ancora modificabile dal tool: la sincronizzazione invierebbe i dati letti dai CSV così come sono. ${connectExplainer()}</div>
   `;
@@ -2672,6 +2656,135 @@ function renderProducers(){
   }));
 }
 
+/* ============================== IDENTITIES ============================== */
+let IDENTITIES = [];
+let IDENTITY_ORIGINALS = {};
+const IDENTITY_DIRTY_KEYS = ['Label','Type','IdentityWidget','ReachPointBehaviour','Faction','UtilizzoInEditor','RuoloOutpost'];
+const IDENTITY_USAGE = [
+  {id:'utilizzato', label:'Utilizzate', one:'Utilizzata', color:'#2e9e5b'},
+  {id:'inutilizzato', label:'Inutilizzate', one:'Inutilizzata', color:'#d9534f'},
+  {id:'da_verificare', label:'Da verificare', one:'Da verificare', color:'#d99a00'},
+];
+let identityUi = { search:'', usage:'utilizzato', sheet:'Tutti', type:'Tutti', reason:'Tutti', sortKey:'', sortDir:1 };
+const IDENTITY_COLS = [
+  {key:'BluePrint', label:'Blueprint'},
+  {key:'EventID', label:'EventID'},
+  {key:'Label', label:'Nome', edit:'text'},
+  {key:'Type', label:'Tipo', edit:'select'},
+  {key:'UtilizzoInEditor', label:'Utilizzo', edit:'usage'},
+  {key:'MotivoUtilizzo', label:'Motivo'},
+  {key:'IdentityWidget', label:'Widget', edit:'select'},
+  {key:'ReachPointBehaviour', label:'Reach point', edit:'select'},
+  {key:'Faction', label:'Fazione', edit:'select'},
+  {key:'PATH', label:'Cartella'},
+  {key:'Scheda', label:'Scheda'},
+  {key:'Riga', label:'Riga'},
+];
+
+function setIdentities(data){ IDENTITIES = data.items || []; IDENTITY_ORIGINALS = data.originals || {}; }
+async function loadIdentities(){ setIdentities(await apiGet('/api/identities')); }
+async function saveIdentity(id, method, suffix, body){
+  const {current} = await apiSend('/api/identities/' + encodeURIComponent(id) + suffix, method, body);
+  const idx = IDENTITIES.findIndex(e => e.id === id);
+  if(idx >= 0) IDENTITIES[idx] = current;
+}
+function isDirtyIdentity(e){
+  const orig = IDENTITY_ORIGINALS[e.id];
+  return !!orig && IDENTITY_DIRTY_KEYS.some(k => String(e[k] ?? '') !== String(orig[k] ?? ''));
+}
+function dirtyIdentityCount(){ return IDENTITIES.filter(isDirtyIdentity).length; }
+
+// Tutti i filtri tranne l'utilizzo: serve anche ai contatori dei tre gruppi.
+function identityBaseList(){
+  const q = identityUi.search.trim().toLowerCase();
+  return IDENTITIES.filter(e => (identityUi.sheet === 'Tutti' || e.Scheda === identityUi.sheet)
+    && (identityUi.type === 'Tutti' || e.Type === identityUi.type)
+    && (identityUi.reason === 'Tutti' || e.MotivoUtilizzo === identityUi.reason)
+    && (!q || [e.BluePrint, e.EventID, e.Label, e.GUID, e.NomeNelProgetto].some(v => String(v || '').toLowerCase().includes(q))));
+}
+function fillIdentitySelect(elId, key, uiKey, allLabel){
+  const sel = document.getElementById(elId);
+  const vals = Array.from(new Set(IDENTITIES.map(e => e[key]).filter(Boolean))).sort();
+  sel.innerHTML = `<option value="Tutti">${allLabel}</option>` + vals.map(v => `<option value="${escapeHtml(v)}">${escapeHtml(v)}</option>`).join('');
+  sel.value = identityUi[uiKey];
+}
+
+function renderIdentities(){
+  const count = u => IDENTITIES.filter(e => e.UtilizzoInEditor === u).length;
+  const stats = [{l:'Identities totali', n:IDENTITIES.length, accent:true}, ...IDENTITY_USAGE.map(u => ({l:u.label, n:count(u.id)})), {l:'Modifiche', n:dirtyIdentityCount()}];
+  document.getElementById('identityStats').innerHTML = stats.map(it => `<div class="stat${it.accent?' accent':''}"><div class="n mono">${it.n.toLocaleString('it-IT')}</div><div class="l">${escapeHtml(it.l)}</div></div>`).join('');
+  fillIdentitySelect('identitySheetFilter', 'Scheda', 'sheet', 'Tutte le schede');
+  fillIdentitySelect('identityTypeFilter', 'Type', 'type', 'Tutti i tipi');
+  fillIdentitySelect('identityReasonFilter', 'MotivoUtilizzo', 'reason', 'Tutti i motivi');
+
+  const base = identityBaseList();
+  const wrap = document.getElementById('identityUsageChips');
+  wrap.innerHTML = [...IDENTITY_USAGE, {id:'Tutti', label:'Tutte'}].map(u => `<button class="chip ${identityUi.usage===u.id?'active':''}" data-usage="${u.id}">${u.color?`<span class="sw" style="width:7px;height:7px;border-radius:2px;background:${u.color};display:inline-block;"></span>`:''}${u.label} <span class="cnt">${u.id==='Tutti' ? base.length : base.filter(e => e.UtilizzoInEditor === u.id).length}</span></button>`).join('');
+  wrap.querySelectorAll('.chip').forEach(el => el.addEventListener('click', () => { identityUi.usage = el.dataset.usage; renderIdentities(); }));
+  renderIdentityTable(base);
+}
+
+function renderIdentityTable(base){
+  const th = document.getElementById('identityThead');
+  th.innerHTML = '<th></th>' + IDENTITY_COLS.map(c => { const s = identityUi.sortKey === c.key; return `<th data-key="${c.key}" class="${s?'sorted':''}">${c.label}<span class="arrow">${s?(identityUi.sortDir===1?'↑':'↓'):''}</span></th>`; }).join('');
+  th.querySelectorAll('th[data-key]').forEach(el => el.addEventListener('click', () => {
+    if(identityUi.sortKey === el.dataset.key) identityUi.sortDir *= -1; else { identityUi.sortKey = el.dataset.key; identityUi.sortDir = 1; }
+    renderIdentities();
+  }));
+  const rows = base.filter(e => identityUi.usage === 'Tutti' || e.UtilizzoInEditor === identityUi.usage);
+  const k = identityUi.sortKey;
+  if(k) rows.sort((a,b) => (k === 'Riga' ? a.Riga - b.Riga : String(a[k] ?? '').localeCompare(String(b[k] ?? ''))) * identityUi.sortDir);
+  const tbody = document.getElementById('identityTbody');
+  if(!rows.length){ tbody.innerHTML = `<tr class="empty-row"><td colspan="${IDENTITY_COLS.length+1}">Nessuna identity corrisponde ai filtri.</td></tr>`; return; }
+  const enemyIds = new Set(ENEMIES.map(e => e.id));
+  const cell = (e, c) => {
+    const v = escapeHtml(e[c.key] ?? '');
+    if(c.key === 'UtilizzoInEditor'){ const u = IDENTITY_USAGE.find(x => x.id === e[c.key]) || IDENTITY_USAGE[2]; return `<span class="badge-type" style="color:color-mix(in srgb, ${u.color} 65%, var(--text));border-color:color-mix(in srgb, ${u.color} 45%, var(--border))"><span class="sw" style="background:${u.color}"></span>${u.one}</span>`; }
+    if(c.key === 'BluePrint') return (v || '—') + (e.NomeNelProgetto ? `<div style="font-size:11px;color:var(--text-dim)" title="Nome trovato nel progetto Unreal">nel progetto: ${escapeHtml(e.NomeNelProgetto)}</div>` : '');
+    if(c.key === 'EventID' && e.Scheda === 'IdentitiesNPC' && enemyIds.has(e.EventID)) return v + ' <span class="badge-type" title="Presente anche nella scheda Enemies">Enemies</span>';
+    return v || '—';
+  };
+  tbody.innerHTML = rows.map(e => {
+    const dirty = isDirtyIdentity(e);
+    return `<tr data-id="${escapeHtml(e.id)}"><td><span class="dot-edit ${dirty?'':'hidden-dot'}" title="Modificato"></span>${dirty?`<button type="button" class="btn ghost small revert-identity-btn" style="padding:2px 6px;font-size:10px" title="Ripristina">↺</button>`:''}</td>`
+      + IDENTITY_COLS.map(c => `<td class="${c.edit?'editable-cell':''}${['BluePrint','EventID'].includes(c.key)?' mono':''}"${c.edit?` data-key="${c.key}" data-type="${c.edit}" title="Clicca per modificare"`:c.key==='MotivoUtilizzo'?` style="min-width:260px;white-space:normal"${e.TrovatoIn?` title="${escapeHtml(e.TrovatoIn)}"`:''}`:''}>${cell(e, c)}</td>`).join('') + '</tr>';
+  }).join('');
+  tbody.querySelectorAll('td.editable-cell').forEach(td => td.addEventListener('click', () => startIdentityCellEdit(td)));
+  tbody.querySelectorAll('.revert-identity-btn').forEach(el => el.addEventListener('click', async () => {
+    try{ await saveIdentity(el.closest('tr').dataset.id, 'POST', '/revert'); renderIdentities(); renderDirtyPill(); showToast('Identity ripristinata'); }
+    catch(err){ showToast("Impossibile ripristinare l'identity"); }
+  }));
+}
+
+function startIdentityCellEdit(td){
+  if(td.classList.contains('editing')) return;
+  const id = td.closest('tr').dataset.id, key = td.dataset.key, type = td.dataset.type;
+  const row = IDENTITIES.find(e => e.id === id);
+  if(!row) return;
+  const cur = String(row[key] ?? ''), html = td.innerHTML;
+  const opts = type === 'usage' ? IDENTITY_USAGE.map(u => [u.id, u.one])
+    : Array.from(new Set(IDENTITIES.map(e => String(e[key] ?? '')))).sort().map(v => [v, v || '—']);
+  td.style.width = td.getBoundingClientRect().width + 'px';
+  td.classList.add('editing');
+  td.innerHTML = type === 'text' ? `<input class="cell-input" type="text" value="${escapeHtml(cur)}">`
+    : `<select class="cell-input">${opts.map(([v,l]) => `<option value="${escapeHtml(v)}" ${v===cur?'selected':''}>${escapeHtml(l)}</option>`).join('')}</select>`;
+  const inp = td.querySelector('.cell-input');
+  inp.focus();
+  inp.addEventListener('click', e => e.stopPropagation());
+  let done = false;
+  const close = () => { td.classList.remove('editing'); td.style.width = ''; td.innerHTML = html; };
+  inp.addEventListener('blur', async () => {
+    if(done) return; done = true;
+    if(inp.value === cur){ close(); return; }
+    try{ await saveIdentity(id, 'PUT', '', {fields:{[key]: inp.value}}); renderIdentities(); renderDirtyPill(); }
+    catch(err){ showToast('Impossibile salvare la modifica'); close(); }
+  });
+  inp.addEventListener('keydown', e => {
+    if(e.key === 'Enter'){ e.preventDefault(); inp.blur(); }
+    else if(e.key === 'Escape'){ e.preventDefault(); if(!done){ done = true; close(); } }
+  });
+}
+
 /* ============================== ENEMIES ============================== */
 let ENEMIES = [];
 let ENEMY_ORIGINALS = {};
@@ -2792,7 +2905,7 @@ function renderEnemyThead(){
     ENEMY_COLS.map(c => {
       const sorted = enemyUi.sortKey === c.key;
       return `<th data-key="${c.key}" class="${sorted?'sorted':''}">${escapeHtml(c.label)}<span class="arrow">${sorted?(enemyUi.sortDir===1?'↑':'↓'):''}</span></th>`;
-    }).join('') + `<th>Stato</th><th>Abilità</th>`;
+    }).join('') + `<th>Dove si trova</th><th>Stato</th><th>Abilità</th>`;
   th.querySelectorAll('th[data-key]').forEach(el => el.addEventListener('click', () => {
     const key = el.dataset.key;
     if(enemyUi.sortKey === key) enemyUi.sortDir *= -1; else { enemyUi.sortKey = key; enemyUi.sortDir = key==='id' ? 1 : -1; }
@@ -2805,7 +2918,7 @@ function renderEnemyTable(){
   const rows = enemyFilteredList();
   const tbody = document.getElementById('enemyTbody');
   if(!rows.length){
-    tbody.innerHTML = `<tr class="empty-row"><td colspan="${ENEMY_COLS.length+4}">Nessun nemico corrisponde ai filtri.</td></tr>`;
+    tbody.innerHTML = `<tr class="empty-row"><td colspan="${ENEMY_COLS.length+5}">Nessun nemico corrisponde ai filtri.</td></tr>`;
     return;
   }
   tbody.innerHTML = rows.map(e => {
@@ -2825,6 +2938,7 @@ function renderEnemyTable(){
       <td class="editable-cell num-cell" data-key="dps" data-type="num" title="Clicca per modificare">${Math.round(e.dps).toLocaleString('it-IT')}</td>
       <td class="editable-cell num-cell" data-key="accuracy" data-type="pct" title="Clicca per modificare">${Math.round(e.accuracy*100)}%</td>
       <td class="num-cell" style="color:var(--accent); font-weight:600;">${e.threatIndex.toLocaleString('it-IT')}</td>
+      <td><button type="button" class="btn ghost small enemy-where" data-id="${escapeHtml(e.id)}" title="Quest, mondo aperto, armi e archetipo">${escapeHtml(qeEnemyPresence(e.id))}</button></td>
       <td>
         <span class="badge-type toggle-boss" data-id="${escapeHtml(e.id)}" style="cursor:pointer; ${e.isBoss?`color:${bossColor}; border-color:color-mix(in srgb, ${bossColor} 45%, var(--border)); background:color-mix(in srgb, ${bossColor} 14%, var(--surface-3));`:''}" title="Clicca per cambiare">${e.isBoss?'Boss':'Non boss'}</span>
         <span class="badge-type toggle-ingame" data-id="${escapeHtml(e.id)}" style="cursor:pointer; margin-left:4px; ${e.inGame?'':'opacity:.6;'}" title="Clicca per cambiare">${e.inGame?'In gioco':'Non in gioco'}</span>
@@ -2840,6 +2954,7 @@ function renderEnemyTable(){
     const type = td.dataset.type;
     startEnemyCellEdit(td, id, key, type);
   }));
+  tbody.querySelectorAll('.enemy-where').forEach(el => el.addEventListener('click', e => { e.stopPropagation(); qeOpenDrawer('enemy', el.dataset.id); }));
   tbody.querySelectorAll('.revert-enemy-btn').forEach(el => el.addEventListener('click', async e => {
     e.stopPropagation();
     try{ await apiRevertEnemy(el.dataset.id); renderEnemies(); showToast('Nemico ripristinato'); }
@@ -3432,7 +3547,7 @@ function openImageDialog(id, legacyDir){
   const old = document.getElementById('imgDlg'); if(old) old.remove();
   const ov = document.createElement('div'); ov.id = 'imgDlg';
   ov.style.cssText = 'position:fixed;inset:0;background:rgba(0,0,0,.5);z-index:9000;display:flex;align-items:center;justify-content:center';
-  ov.innerHTML = '<div style="background:var(--bg-elev,#fff);color:var(--text);border:1px solid var(--border,#ccc);border-radius:10px;padding:18px;max-width:92vw;max-height:90vh;overflow:auto;text-align:center"><div style="display:flex;justify-content:space-between;gap:20px;align-items:center;margin-bottom:10px"><b class="mono">' + escapeHtml(id) + '</b><button class="btn ghost small" id="imgDlgX">Chiudi</button></div><img src="' + src + '" alt="" style="width:300px;height:300px;object-fit:contain;background:#3b4350;border-radius:8px"><div class="mono" style="font-size:12px;margin:6px 0">' + escapeHtml(label) + '</div><button class="btn danger small" id="imgDlgRm">Rimuovi collegamento</button></div>';
+  ov.innerHTML = '<div style="background:var(--surface);color:var(--text);border:1px solid var(--border,#ccc);border-radius:10px;padding:18px;max-width:92vw;max-height:90vh;overflow:auto;text-align:center"><div style="display:flex;justify-content:space-between;gap:20px;align-items:center;margin-bottom:10px"><b class="mono">' + escapeHtml(id) + '</b><button class="btn ghost small" id="imgDlgX">Chiudi</button></div><img src="' + src + '" alt="" style="width:300px;height:300px;object-fit:contain;background:#3b4350;border-radius:8px"><div class="mono" style="font-size:12px;margin:6px 0">' + escapeHtml(label) + '</div><button class="btn danger small" id="imgDlgRm">Rimuovi collegamento</button></div>';
   document.body.appendChild(ov);
   ov.addEventListener('click', async e => { if(e.target === ov || e.target.id === 'imgDlgX') ov.remove(); if(e.target.id === 'imgDlgRm' && await removeMedia(id, 'image')) ov.remove(); });
 }
@@ -3759,31 +3874,8 @@ function openEventsDialog(opts){
 }
 document.addEventListener('click', e => { const c = e.target.closest && e.target.closest('.dbm-unlock'); if(c) openUnlockDialog(c.dataset.id); const s = e.target.closest && e.target.closest('.dbst-unlock'); if(s) openStationUnlockDialog(s.dataset.id); });
 /* ---- DATABASE › Events: tipi di evento lanciabili (nome + prefisso), inseriti a mano ---- */
-let EVENT_TYPES = [], dbeFocus = null;
+let EVENT_TYPES = [];
 async function loadEventTypes(){ try{ EVENT_TYPES = (await apiGet('/api/event-types')).items || []; }catch(e){ /* nessun elenco */ } }
-function renderDbEvents(){
-  document.getElementById('dbeStats').innerHTML = '<div class="stat accent"><div class="n mono">' + EVENT_TYPES.length + '</div><div class="l">Tipi di evento</div></div>';
-  document.getElementById('dbeTbody').innerHTML = EVENT_TYPES.length ? EVENT_TYPES.map(r => '<tr data-id="' + r.id + '"><td><input type="text" class="cell-input dbe-in" data-f="name" maxlength="120" value="' + escapeHtml(r.name) + '" style="width:100%;min-width:260px" placeholder="Nome dell\'evento"></td><td><input type="text" class="cell-input dbe-in mono" data-f="prefix" maxlength="30" value="' + escapeHtml(r.prefix) + '" style="width:140px" placeholder="es. IC"></td><td><button type="button" class="btn ghost small dbe-del" data-id="' + r.id + '" title="Elimina questa riga">Elimina</button></td></tr>').join('') : '<tr class="empty-row"><td colspan="3">Nessun tipo di evento: premi &laquo;+ Nuovo tipo di evento&raquo;.</td></tr>';
-  if(dbeFocus){ const el = document.querySelector('#dbeTbody tr[data-id="' + dbeFocus + '"] input'); if(el) el.focus(); dbeFocus = null; }
-}
-document.getElementById('dbeAdd').addEventListener('click', async () => {
-  try{ const r = await apiSend('/api/event-types', 'POST', {name:'', prefix:''}); await loadEventTypes(); dbeFocus = r.id; renderDbEvents(); }
-  catch(err){ showToast('Impossibile aggiungere la riga'); }
-});
-document.getElementById('dbeTbody').addEventListener('change', async e => {
-  const inp = e.target.closest('.dbe-in'); if(!inp) return;
-  const tr = inp.closest('tr'), id = tr.dataset.id, body = {};
-  tr.querySelectorAll('.dbe-in').forEach(i => { body[i.dataset.f] = i.value; });
-  try{ await apiSend('/api/event-types/' + id, 'PUT', body); await loadEventTypes(); showToast('Salvato'); }
-  catch(err){ showToast('Impossibile salvare: ' + err.message); await loadEventTypes(); renderDbEvents(); }
-});
-document.getElementById('dbeTbody').addEventListener('click', async e => {
-  const b = e.target.closest('.dbe-del'); if(!b) return;
-  const r = EVENT_TYPES.find(x => String(x.id) === b.dataset.id);
-  if(!confirm('Eliminare il tipo di evento' + (r && r.name ? ' "' + r.name + '"' : '') + '?')) return;
-  try{ await apiSend('/api/event-types/' + b.dataset.id, 'DELETE'); await loadEventTypes(); renderDbEvents(); }
-  catch(err){ showToast('Impossibile eliminare la riga'); }
-});
 /* ---- DATABASE › Stations: elenco delle stazioni di SpaceStationRules ---- */
 let dbstSearch = '', dblsSearch = '';
 // Nome inglese di una stazione: Localization Master › Identities (KEY = ID della stazione, colonna ENGLISH).
@@ -3865,7 +3957,7 @@ function openMeshDialog(id){
   const old = document.getElementById('meshDlg'); if(old) old.remove();
   const ov = document.createElement('div'); ov.id = 'meshDlg';
   ov.style.cssText = 'position:fixed;inset:0;background:rgba(0,0,0,.5);z-index:9000;display:flex;align-items:center;justify-content:center';
-  ov.innerHTML = '<div style="background:var(--bg-elev,#fff);color:var(--text);border:1px solid var(--border,#ccc);border-radius:10px;padding:18px;max-width:92vw;max-height:90vh;overflow:auto"><div style="display:flex;justify-content:space-between;gap:20px;align-items:center;margin-bottom:10px"><b class="mono">' + escapeHtml(id) + '</b><span><button class="btn danger small" id="meshDlgRm" title="Toglie il collegamento della mesh a questa riga">Rimuovi collegamento</button> <button class="btn ghost small" id="meshDlgX">Chiudi</button></span></div><div style="display:flex;gap:18px;flex-wrap:wrap">' +
+  ov.innerHTML = '<div style="background:var(--surface);color:var(--text);border:1px solid var(--border,#ccc);border-radius:10px;padding:18px;max-width:92vw;max-height:90vh;overflow:auto"><div style="display:flex;justify-content:space-between;gap:20px;align-items:center;margin-bottom:10px"><b class="mono">' + escapeHtml(id) + '</b><span><button class="btn danger small" id="meshDlgRm" title="Toglie il collegamento della mesh a questa riga">Rimuovi collegamento</button> <button class="btn ghost small" id="meshDlgX">Chiudi</button></span></div><div style="display:flex;gap:18px;flex-wrap:wrap">' +
     parts.map(([k, label]) => { const n = lk[k], a = MEDIA.assets.mesh[n];
       return '<div style="text-align:center"><div style="font-size:12px;color:var(--text-dim)">' + label + '</div>' + (a.preview ? '<img src="media/previews/' + encodeURIComponent(n) + '.png" alt="" style="width:300px;height:300px;object-fit:contain;background:rgba(128,128,128,.12);border-radius:8px">' : '<div style="width:300px;height:300px;display:flex;align-items:center;justify-content:center;background:rgba(128,128,128,.12);border-radius:8px">nessuna anteprima</div>') +
         '<div class="mono" style="font-size:12px;margin:6px 0">' + escapeHtml(n) + '.fbx &middot; ' + fmtBytes(a.size) + '</div><button class="btn primary small" data-dl="' + escapeHtml(n) + '">Scarica FBX</button></div>'; }).join('') + '</div></div>';
@@ -4388,6 +4480,12 @@ makeGridView('mainevents', 'evt_mainevents', 'MainEvents');
 makeGridView('eventtexts', 'evt_eventtexts', 'EventTexts');
 makeGridView('stationlocks', 'stn_locks', 'GenericLockRules');
 makeGridView('stationrules', 'stn_rules', 'SpaceStationRules');
+makeGridView('idbase', 'ids_base', 'IdentitiesBase');
+makeGridView('idzone', 'ids_zone', 'IdentitiesZone');
+makeGridView('idnpc', 'ids_npc', 'IdentitiesNPC');
+makeGridView('idwidgets', 'ids_widgets', 'IdentityWidgets');
+makeGridView('idreach', 'ids_reach', 'ReachPointBehaviour');
+makeGridView('idcarto', 'ids_carto', 'CartographyRule');
 
 /* ============================== STATIONS ============================== */
 let STATIONS = [];
@@ -4728,256 +4826,6 @@ function renderStationsTab(){
   renderStationsCatalog();
 }
 
-/* ============================== QUESTS ============================== */
-let QUESTS = [];
-let questUi = { search:'', chapterFilter:'Tutti', labelFilter:'Tutti', areaFilter:'Tutti', showPlaceholders:false };
-
-async function loadQuests(){
-  const data = await apiGet('/data/quests.json');
-  QUESTS = data.quests || [];
-}
-
-function questFilteredList(){
-  let rows = QUESTS.slice();
-  if(!questUi.showPlaceholders) rows = rows.filter(q => !q.isPlaceholder);
-  if(questUi.chapterFilter !== 'Tutti') rows = rows.filter(q => q.chapter === questUi.chapterFilter);
-  if(questUi.labelFilter !== 'Tutti') rows = rows.filter(q => (q.label || 'Non specificato') === questUi.labelFilter);
-  if(questUi.areaFilter !== 'Tutti') rows = rows.filter(q => (q.area || 'Nessuna') === questUi.areaFilter);
-  if(questUi.search.trim()){
-    const q = questUi.search.trim().toLowerCase();
-    rows = rows.filter(r => r.title.toLowerCase().includes(q) || r.id.toLowerCase().includes(q));
-  }
-  return rows;
-}
-
-function renderQuestStats(){
-  const total = QUESTS.length;
-  const mandatory = QUESTS.filter(q => q.label === 'MANDATORY').length;
-  const secondary = QUESTS.filter(q => q.label === 'SECONDARY').length;
-  const totalCredits = QUESTS.reduce((s,q) => s + q.credits, 0);
-  const items = [
-    {l:'Missioni totali', n: total, accent:true},
-    {l:'Mandatory', n: mandatory},
-    {l:'Secondary', n: secondary},
-    {l:'Crediti totali', n: totalCredits.toLocaleString('it-IT')},
-  ];
-  document.getElementById('questStats').innerHTML = items.map(it => `
-    <div class="stat${it.accent?' accent':''}"><div class="n mono">${it.n}</div><div class="l">${escapeHtml(it.l)}</div></div>
-  `).join('');
-}
-
-function buildQuestChapterChips(){
-  const wrap = document.getElementById('questChapterChips');
-  const present = CHAPTER_ORDER.filter(c => QUESTS.some(q => q.chapter === c));
-  const opts = ['Tutti', ...present];
-  wrap.innerHTML = opts.map(c => {
-    const cnt = c === 'Tutti' ? QUESTS.length : QUESTS.filter(q => q.chapter === c).length;
-    const active = questUi.chapterFilter === c;
-    const color = c === 'Tutti' ? null : CHAPTER_COLOR[c];
-    return `<button class="chip ${active?'active':''}" data-chapter="${escapeHtml(c)}">${color?`<span class="sw" style="width:7px;height:7px;border-radius:2px;background:${color};display:inline-block;"></span>`:''}${escapeHtml(c==='Tutti'?c:CHAPTER_LABEL[c])} <span class="cnt">${cnt}</span></button>`;
-  }).join('');
-  wrap.querySelectorAll('.chip').forEach(el => el.addEventListener('click', () => {
-    questUi.chapterFilter = el.dataset.chapter;
-    renderQuests();
-  }));
-}
-
-function buildQuestLabelChips(){
-  const wrap = document.getElementById('questLabelChips');
-  const opts = ['Tutti','MANDATORY','SECONDARY','Non specificato'];
-  wrap.innerHTML = opts.map(l => {
-    const cnt = l === 'Tutti' ? QUESTS.length : QUESTS.filter(q => (q.label||'Non specificato') === l).length;
-    const active = questUi.labelFilter === l;
-    return `<button class="chip ${active?'active':''}" data-label="${escapeHtml(l)}">${escapeHtml(l)} <span class="cnt">${cnt}</span></button>`;
-  }).join('');
-  wrap.querySelectorAll('.chip').forEach(el => el.addEventListener('click', () => {
-    questUi.labelFilter = el.dataset.label;
-    renderQuests();
-  }));
-}
-
-function buildQuestAreaSelect(){
-  const sel = document.getElementById('questAreaFilter');
-  const areas = Array.from(new Set(QUESTS.map(q => q.area || 'Nessuna'))).sort();
-  sel.innerHTML = `<option value="Tutti">Tutte le aree</option>` + areas.map(a => `<option value="${escapeHtml(a)}">${escapeHtml(a)}</option>`).join('');
-  sel.value = questUi.areaFilter;
-}
-
-function renderQuestThead(){
-  const th = document.getElementById('questThead');
-  th.innerHTML = `<th>Titolo</th><th>ID</th><th>Capitolo</th><th>Tipo</th><th>Giver</th><th>Area</th><th>Livello</th><th>Crediti</th><th>Blueprint</th><th>Reputazione</th><th>Passi</th>`;
-}
-
-function renderQuestTable(){
-  renderQuestThead();
-  const rows = questFilteredList();
-  const tbody = document.getElementById('questTbody');
-  if(!rows.length){
-    tbody.innerHTML = `<tr class="empty-row"><td colspan="11">Nessuna missione corrisponde ai filtri.</td></tr>`;
-    return;
-  }
-  tbody.innerHTML = rows.map(q => {
-    const chapterColor = CHAPTER_COLOR[q.chapter] || 'var(--text-faint)';
-    const labelColor = q.label === 'MANDATORY' ? 'var(--accent)' : (q.label === 'SECONDARY' ? 'var(--text-dim)' : 'var(--text-faint)');
-    const repText = q.reputationRewards.map(r => `${r.faction} ${r.delta>0?'+':''}${r.delta}`).join(', ');
-    const bpText = q.blueprintRewards.join(', ');
-    return `<tr>
-      <td>${escapeHtml(q.title || '(senza titolo)')}</td>
-      <td class="mono" style="font-size:11px; color:var(--text-faint);">${escapeHtml(q.id)}</td>
-      <td><span class="badge-type" style="color:${chapterColor}; border-color:color-mix(in srgb, ${chapterColor} 45%, var(--border)); background:color-mix(in srgb, ${chapterColor} 14%, var(--surface-3));"><span class="sw" style="background:${chapterColor}"></span>${escapeHtml(CHAPTER_LABEL[q.chapter]||q.chapter)}</span></td>
-      <td><span class="badge-type" style="color:${labelColor}; border-color:color-mix(in srgb, ${labelColor} 45%, var(--border)); background:color-mix(in srgb, ${labelColor} 14%, var(--surface-3));">${escapeHtml(q.label || 'Non specificato')}</span></td>
-      <td>${escapeHtml(q.motto || '—')}</td>
-      <td>${escapeHtml(q.area || '—')}</td>
-      <td class="num-cell">${q.level}</td>
-      <td class="num-cell">${q.credits ? q.credits.toLocaleString('it-IT') : '—'}</td>
-      <td title="${escapeHtml(bpText)}">${q.blueprintRewards.length || '—'}</td>
-      <td title="${escapeHtml(repText)}">${q.reputationRewards.length ? repText : '—'}</td>
-      <td class="num-cell">${q.stepCount || '—'}</td>
-    </tr>`;
-  }).join('');
-}
-
-function renderQuestChapterChart(){
-  const rows = questFilteredList();
-  const svg = document.getElementById('questChapterChart');
-  const legend = document.getElementById('questLabelLegend');
-  if(!rows.length){ svg.style.display = 'none'; legend.innerHTML = ''; return; }
-  svg.style.display = '';
-
-  const labelKeys = ['MANDATORY','SECONDARY','Non specificato'];
-  const labelColors = { MANDATORY:'var(--accent)', SECONDARY:'var(--text-dim)', 'Non specificato':'var(--text-faint)' };
-  legend.innerHTML = labelKeys.map(l => `<div class="lg-item"><span class="lg-sw" style="background:${labelColors[l]}"></span>${escapeHtml(l)}</div>`).join('');
-
-  const chapters = CHAPTER_ORDER.filter(c => rows.some(q => q.chapter === c));
-  const counts = chapters.map(c => {
-    const qs = rows.filter(q => q.chapter === c);
-    return { chapter:c, MANDATORY: qs.filter(q=>q.label==='MANDATORY').length, SECONDARY: qs.filter(q=>q.label==='SECONDARY').length, 'Non specificato': qs.filter(q=>!q.label).length };
-  });
-  const dataMax = Math.max(...counts.map(c => labelKeys.reduce((s,k)=>s+c[k],0)), 1);
-  const chartMax = dataMax;
-  const barW = 32, gap = 16, plotH = 190, axisW = 40, topPad = 26, labelPad = 34;
-  const width = axisW + counts.length * (barW + gap) + gap;
-  const height = topPad + plotH + labelPad;
-  svg.setAttribute('viewBox', `0 0 ${width} ${height}`);
-  svg.setAttribute('width', width);
-  svg.setAttribute('height', height);
-
-  const step = niceStep(chartMax);
-  const ticks = [];
-  for(let v = 0; v <= chartMax + 1e-9; v += step) ticks.push(v);
-  if(ticks.length < 2) ticks.push(chartMax);
-
-  let parts = [];
-  ticks.forEach(t => {
-    const y = topPad + plotH - (t/chartMax) * plotH;
-    parts.push(`<line x1="${axisW}" y1="${y}" x2="${width}" y2="${y}" stroke="var(--border-soft)" stroke-width="1"/>`);
-    parts.push(`<text x="${axisW-8}" y="${y+3}" text-anchor="end" font-size="9.5" fill="var(--text-faint)" font-family="IBM Plex Mono, monospace">${Math.round(t)}</text>`);
-  });
-  parts.push(`<line x1="${axisW}" y1="${topPad+plotH}" x2="${width}" y2="${topPad+plotH}" stroke="var(--border)" stroke-width="1"/>`);
-
-  counts.forEach((c,i) => {
-    const x = axisW + gap + i*(barW+gap);
-    let yCursor = topPad + plotH;
-    labelKeys.forEach(l => {
-      const h = (c[l]/chartMax) * plotH;
-      if(h > 0) parts.push(`<rect x="${x}" y="${yCursor-h}" width="${barW}" height="${h}" fill="${labelColors[l]}"/>`);
-      yCursor -= h;
-    });
-    const cx = x + barW/2, baseY = topPad + plotH;
-    parts.push(`<text x="${cx}" y="${baseY+16}" text-anchor="middle" font-size="10" fill="var(--text-dim)" font-family="IBM Plex Sans, sans-serif">${escapeHtml(CHAPTER_LABEL[c.chapter]||c.chapter)}</text>`);
-  });
-
-  svg.innerHTML = parts.join('');
-
-  const tooltip = document.getElementById('chartTooltip');
-  svg.querySelectorAll('rect').forEach((el, idx) => {
-    const c = counts[Math.floor(idx/labelKeys.length)];
-    const show = (x,y) => {
-      const total = labelKeys.reduce((s,k)=>s+c[k],0);
-      tooltip.innerHTML = `<div class="tt-val">${total} missioni</div><div class="tt-name">${escapeHtml(CHAPTER_LABEL[c.chapter]||c.chapter)}</div><div class="tt-rarity">Mandatory ${c.MANDATORY} &middot; Secondary ${c.SECONDARY}</div>`;
-      tooltip.style.left = x+'px'; tooltip.style.top = (y-12)+'px'; tooltip.classList.add('show');
-    };
-    el.addEventListener('pointerenter', e => show(e.clientX, e.clientY));
-    el.addEventListener('pointermove', e => show(e.clientX, e.clientY));
-    el.addEventListener('pointerleave', () => tooltip.classList.remove('show'));
-  });
-}
-
-function renderQuestCreditsChart(){
-  const rows = questFilteredList().filter(q => q.credits > 0).slice().sort((a,b) => b.credits - a.credits);
-  const svg = document.getElementById('questCreditsChart');
-  const legend = document.getElementById('questChapterLegend');
-  if(!rows.length){ svg.style.display = 'none'; legend.innerHTML = ''; return; }
-  svg.style.display = '';
-
-  const usedChapters = Array.from(new Set(rows.map(r => r.chapter)));
-  legend.innerHTML = usedChapters.map(c => `<div class="lg-item"><span class="lg-sw" style="background:${CHAPTER_COLOR[c]}"></span>${escapeHtml(CHAPTER_LABEL[c]||c)}</div>`).join('');
-
-  const chartMax = Math.max(...rows.map(r => r.credits), 1);
-  const angle = rows.length > 20 ? 90 : (rows.length > 9 ? 45 : 0);
-  const LABEL_SPEC = { 0: {pad:34, len:9}, 45: {pad:92, len:17}, 90: {pad:146, len:24} }[angle];
-  const barW = 14, gap = 7, plotH = 190, axisW = 56, topPad = 26;
-  const width = axisW + rows.length * (barW + gap) + gap;
-  const height = topPad + plotH + LABEL_SPEC.pad;
-  svg.setAttribute('viewBox', `0 0 ${width} ${height}`);
-  svg.setAttribute('width', width);
-  svg.setAttribute('height', height);
-
-  const step = niceStep(chartMax);
-  const ticks = [];
-  for(let v = 0; v <= chartMax + 1e-9; v += step) ticks.push(v);
-  if(ticks.length < 2) ticks.push(chartMax);
-
-  let parts = [];
-  ticks.forEach(t => {
-    const y = topPad + plotH - (t/chartMax) * plotH;
-    parts.push(`<line x1="${axisW}" y1="${y}" x2="${width}" y2="${y}" stroke="var(--border-soft)" stroke-width="1"/>`);
-    parts.push(`<text x="${axisW-8}" y="${y+3}" text-anchor="end" font-size="9.5" fill="var(--text-faint)" font-family="IBM Plex Mono, monospace">${Math.round(t).toLocaleString('it-IT')}</text>`);
-  });
-  parts.push(`<line x1="${axisW}" y1="${topPad+plotH}" x2="${width}" y2="${topPad+plotH}" stroke="var(--border)" stroke-width="1"/>`);
-
-  rows.forEach((r,i) => {
-    const h = (r.credits/chartMax) * plotH;
-    const x = axisW + gap + i*(barW+gap);
-    const y = topPad + plotH - h;
-    const color = CHAPTER_COLOR[r.chapter] || 'var(--text-faint)';
-    const path = roundedTopBarPath(x, y, barW, h, 3);
-    parts.push(`<path class="chart-bar quest-bar" data-idx="${i}" d="${path}" fill="${color}"></path>`);
-    const cx = x + barW/2, baseY = topPad + plotH;
-    const nameLabel = escapeHtml(truncate(r.title, LABEL_SPEC.len));
-    if(angle === 0){
-      parts.push(`<text x="${cx}" y="${baseY+13}" text-anchor="middle" font-size="9" fill="var(--text-faint)" font-family="IBM Plex Sans, sans-serif">${nameLabel}</text>`);
-    } else {
-      parts.push(`<text x="${cx}" y="${baseY+9}" text-anchor="end" font-size="9" fill="var(--text-faint)" font-family="IBM Plex Sans, sans-serif" transform="rotate(-${angle} ${cx} ${baseY+9})">${nameLabel}</text>`);
-    }
-  });
-
-  svg.innerHTML = parts.join('');
-
-  const tooltip = document.getElementById('chartTooltip');
-  svg.querySelectorAll('.quest-bar').forEach(el => {
-    const r = rows[Number(el.dataset.idx)];
-    const show = (x,y) => {
-      tooltip.innerHTML = `<div class="tt-val">${r.credits.toLocaleString('it-IT')} crediti</div><div class="tt-name">${escapeHtml(r.title)}</div><div class="tt-rarity">${escapeHtml(CHAPTER_LABEL[r.chapter]||r.chapter)} &middot; ${escapeHtml(r.id)}</div>`;
-      tooltip.style.left = x+'px'; tooltip.style.top = (y-12)+'px'; tooltip.classList.add('show');
-    };
-    el.addEventListener('pointerenter', e => show(e.clientX, e.clientY));
-    el.addEventListener('pointermove', e => show(e.clientX, e.clientY));
-    el.addEventListener('pointerleave', () => tooltip.classList.remove('show'));
-  });
-}
-
-function renderQuests(){
-  if(!QUESTS.length) return;
-  renderQuestStats();
-  buildQuestChapterChips();
-  buildQuestLabelChips();
-  buildQuestAreaSelect();
-  renderQuestTable();
-  renderQuestChapterChart();
-  renderQuestCreditsChart();
-}
-
 /* ============================== MASTER RENDER ============================== */
 function renderAll(){
   buildSectionbar();
@@ -4988,7 +4836,9 @@ function renderAll(){
   document.getElementById('panel-dbcol').hidden = !DBCOL[activeSection];
   document.getElementById('panel-dbmsec').hidden = !DBMSEC[activeSection];
 
-  if(activeSection === 'entities'){
+  if(qeRenderPage(activeSection) || ocRenderPage(activeSection)){
+    /* disegnata da quest_enemy.js o outpost_conquest.js */
+  } else if(activeSection === 'entities'){
     buildTabbar();
     CATS.forEach(c => {
       document.getElementById('panel-'+c.id).hidden = activeTab !== c.id;
@@ -4996,20 +4846,18 @@ function renderAll(){
     document.getElementById('panel-producers').hidden = activeTab !== 'producers';
     if(activeTab === 'producers'){ renderProducers(); }
     else { renderTable(activeTab); }
-  } else if(activeSection === 'quest'){
-    renderQuests();
   } else if(activeSection === 'stations'){
     renderStationsTab();
   } else if(activeSection === 'enemies'){
     renderEnemies();
+  } else if(activeSection === 'identities'){
+    renderIdentities();
   } else if(activeSection === 'entitysheet'){
     renderEntities();
   } else if(DBMSEC[activeSection]){
     renderDbModSection();
   } else if(DBCOL[activeSection]){
     renderDbCollection();
-  } else if(activeSection === 'dbevents'){
-    renderDbEvents();
   } else if(activeSection === 'dbstations'){
     renderDbStations();
   } else if(activeSection === 'dbloc_stations'){
@@ -5045,6 +4893,8 @@ document.getElementById('enemyTierFilter').addEventListener('change', e => { ene
 document.getElementById('enemyBossToggle').addEventListener('click', e => { enemyUi.bossOnly = !enemyUi.bossOnly; e.currentTarget.classList.toggle('active', enemyUi.bossOnly); renderEnemies(); });
 document.getElementById('enemyInGameToggle').addEventListener('click', e => { enemyUi.inGameOnly = !enemyUi.inGameOnly; e.currentTarget.classList.toggle('active', enemyUi.inGameOnly); renderEnemies(); });
 document.getElementById('enemySyncBtn').addEventListener('click', openEnemiesSyncModal);
+document.getElementById('identitySearch').addEventListener('input', e => { identityUi.search = e.target.value; renderIdentities(); });
+[['identitySheetFilter','sheet'],['identityTypeFilter','type'],['identityReasonFilter','reason']].forEach(([el, k]) => document.getElementById(el).addEventListener('change', e => { identityUi[k] = e.target.value; renderIdentities(); }));
 
 document.getElementById('dbcSearch').addEventListener('input', e => { dbcState().search = e.target.value; renderDbCollectionTable(); });
 document.getElementById('dbcSubFilter').addEventListener('change', e => { dbcState().sub = e.target.value; renderDbCollectionTable(); });
@@ -5194,6 +5044,9 @@ function collectLocalChanges(){
   const add = (area, id, fields, revert) => { if(fields.length) out.push({area, id, fields, revert}); };
   CATS.forEach(c => c.items.forEach(i => { const o = ORIGINALS[c.id] && ORIGINALS[c.id][i.ID]; if(o) add('DATABASE › ' + c.label, i.ID, diff(i, o, Object.keys(o)), '/api/modules/' + encodeURIComponent(i.ID) + '/revert'); }));
   ENEMIES.forEach(e => { const o = ENEMY_ORIGINALS[e.id]; if(o) add('DATABASE › Enemies', e.id, diff(e, o, Object.keys(o)), '/api/enemies/' + encodeURIComponent(e.id) + '/revert'); });
+  IDENTITIES.forEach(e => { const o = IDENTITY_ORIGINALS[e.id]; if(o) add('DATABASE › Identities', e.id, diff(e, o, IDENTITY_DIRTY_KEYS), '/api/identities/' + encodeURIComponent(e.id) + '/revert'); });
+  qeLocalChanges(add, diff);
+  ocLocalChanges(add);
   ENTITIES.forEach(e => { const o = ENTITY_ORIGINALS[e['(ID)']]; if(o) add('ENTITIES › Entities', e['(ID)'], diff(e, o, ENT_COLS), '/api/entities/' + encodeURIComponent(e['(ID)']) + '/revert'); });
   MODS.forEach(m => { const o = MOD_ORIG[m['(ID)']]; if(o) add('ENTITIES › Modules', m['(ID)'], diff(m, o, [...new Set([...Object.keys(m), ...Object.keys(o)])].filter(k => k !== '__ord')), '/api/modules-sheet/' + encodeURIComponent(m['(ID)']) + '/revert'); });
   const TAB_LABEL = {cargo: 'Cargo/Loot', items: 'Items'};
@@ -5222,7 +5075,7 @@ function openLocalChanges(){
     const x = list[Number(b.dataset.i)]; b.disabled = true;
     try{
       await apiSend(x.revert, 'POST');
-      await loadDataFromServer().catch(() => {}); await loadEnemies().catch(() => {}); await loadEntities().catch(() => {}); await loadModulesSheet().catch(() => {});
+      await loadDataFromServer().catch(() => {}); await loadEnemies().catch(() => {}); await loadQuestEnemy().catch(() => {}); await loadIdentities().catch(() => {}); await loadOutposts().catch(() => {}); await loadEntities().catch(() => {}); await loadModulesSheet().catch(() => {});
       for(const v of Object.values(TAB_VIEWS)){ await v.load().catch(() => {}); }
       for(const v of Object.values(GRID_VIEWS)){ if(v.tab === 'entities') await v.load().catch(() => {}); }
       renderAll(); renderDirtyPill(); showToast('Riga ripristinata: ' + x.id); openLocalChanges();
@@ -5456,14 +5309,8 @@ document.getElementById('catalogPlaceholderToggle').addEventListener('click', e 
 });
 document.getElementById('stationSyncBtn').addEventListener('click', openStationsSyncModal);
 
-document.getElementById('questSearch').addEventListener('input', e => { questUi.search = e.target.value; renderQuests(); });
-document.getElementById('questAreaFilter').addEventListener('change', e => { questUi.areaFilter = e.target.value; renderQuests(); });
-document.getElementById('questPlaceholderToggle').addEventListener('click', e => {
-  questUi.showPlaceholders = !questUi.showPlaceholders;
-  e.currentTarget.classList.toggle('active', questUi.showPlaceholders);
-  renderQuests();
-});
-document.getElementById('questSyncBtn').addEventListener('click', openQuestsSyncModal);
+qeInit();
+ocInit();
 
 async function init(){
   await hgLogin(false);
@@ -5485,6 +5332,12 @@ async function init(){
     await loadEnemies();
   }catch(err){
     console.error('Impossibile caricare data/enemies.json', err);
+  }
+  try{
+    await loadIdentities();
+    await loadOutposts();
+  }catch(err){
+    console.error('Impossibile caricare /api/identities', err);
   }
   try{
     await loadEntities();
@@ -5510,9 +5363,9 @@ async function init(){
     console.error('Impossibile caricare data/stations.json', err);
   }
   try{
-    await loadQuests();
+    await loadQuestEnemy();
   }catch(err){
-    console.error('Impossibile caricare data/quests.json', err);
+    console.error('Impossibile caricare /api/quest-enemy', err);
   }
   renderAll();
 }

@@ -1156,3 +1156,174 @@ test('T48 tipi di evento (nome + prefisso): IC e QE iniziali, aggiunta, modifica
   assert.equal((await api('DELETE', '/api/event-types/' + id, null, AUTH)).status, 404);
   assert.equal((await list()).length, l0.length);
 });
+
+test('T49 identities: importazione automatica, separazione per utilizzo, modifica, ripristino, nuova migrazione', async () => {
+  const src = JSON.parse(fs.readFileSync(path.join(ROOT, 'data', 'identities.json'), 'utf8')).identities;
+  const list = async () => (await api('GET', '/api/identities', null, AUTH)).json;
+  const l = await list();
+  assert.equal(l.items.length, src.length);
+  assert.equal(new Set(src.map(r => r.id)).size, src.length, 'id univoci');
+  assert.deepEqual(src.map(r => l.originals[r.id]), src, 'valori originali = file importato');
+  // il database copiato può contenere modifiche fatte nell'app (es. RuoloOutpost): dopo il ripristino i valori correnti tornano quelli del file
+  assert.deepEqual((await api('POST', '/api/identities/reset-all', null, AUTH)).json.items, src);
+  for (const u of ['utilizzato', 'inutilizzato', 'da_verificare']) assert.ok(l.items.some(r => r.UtilizzoInEditor === u));
+  const id = src[0].id, url = '/api/identities/' + encodeURIComponent(id);
+  const r = await api('PUT', url, { fields: { Label: 'Prova', GUID: 'x', UtilizzoInEditor: 'da_verificare' } }, AUTH);
+  assert.equal(r.json.current.Label, 'Prova');
+  assert.equal(r.json.current.GUID, src[0].GUID, 'i campi che identificano la riga non si modificano');
+  assert.equal(r.json.original.Label, src[0].Label);
+  assert.equal((await api('PUT', url, { fields: { UtilizzoInEditor: 'boh' } }, AUTH)).status, 400);
+  assert.equal((await api('PUT', '/api/identities/zz', { fields: {} }, AUTH)).status, 404);
+  assert.ok((await api('GET', '/api/history?q=' + encodeURIComponent(id), null, AUTH)).json.items.some(i => i.field === 'Label' && i.new === 'Prova'));
+  assert.deepEqual((await api('POST', url + '/revert', null, AUTH)).json.current, src[0]);
+  await api('PUT', url, { fields: { Label: 'Prova' } }, AUTH);
+  assert.deepEqual((await api('POST', '/api/identities/reset-all', null, AUTH)).json.items, src);
+
+  const { DatabaseSync } = require('node:sqlite');
+  const { migrateIdentities } = require('../scripts/migrate_identities_to_db');
+  const db = new DatabaseSync(':memory:'), f = path.join(tmp, 'identities.json');
+  const write = label => fs.writeFileSync(f, JSON.stringify({ identities: [{ id: 'a', Label: label }, { id: 'b', Label: label }] }));
+  write('uno');
+  assert.equal(migrateIdentities(db, f).inserted, 2);
+  db.prepare("UPDATE identities SET current_json = ? WHERE id = 'a'").run(JSON.stringify({ id: 'a', Label: 'mia' }));
+  write('due');
+  assert.equal(migrateIdentities(db, f).refreshed, 2);
+  const lab = k => { const x = db.prepare('SELECT * FROM identities WHERE id = ?').get(k); return [JSON.parse(x.current_json).Label, JSON.parse(x.original_json).Label]; };
+  assert.deepEqual(lab('a'), ['mia', 'due'], 'la modifica fatta nell\'app resta');
+  assert.deepEqual(lab('b'), ['due', 'due']);
+  assert.equal(migrateIdentities(db, f).unchanged, 2);
+});
+
+test('T50 fogli HS - Identities: copia fedele, righe finali senza Blueprint né EventID ignorate', async () => {
+  const csv = 'BluePrint,GUID,EventID,Label\nBP_A,g1,EV-A,A\n,g2,,#N/A\nBP_B,g3,EV-B,B\n,g4,,#N/A\n,g5,,#N/A\n';
+  for (const t of ['idbase', 'idzone', 'idnpc']) {
+    const r = await api('POST', '/api/sync/pull/grid/' + t + '?apply=1', { csv }, AUTH);
+    assert.equal(r.json.sheetRows, 3);
+    const g = (await api('GET', '/api/grid/' + t, null, AUTH)).json;
+    assert.deepEqual(g.rows, [['BP_A', 'g1', 'EV-A', 'A'], ['', 'g2', '', ''], ['BP_B', 'g3', 'EV-B', 'B']]);
+  }
+  for (const t of ['idwidgets', 'idreach', 'idcarto']) assert.equal((await api('GET', '/api/grid/' + t, null, AUTH)).status, 200);
+});
+
+test('T51 quest: eventi a tasselli, collegamenti dalle condizioni, anelli, disposizione del grafo, difficoltà', () => {
+  const qe = require('../quest_enemy.js'), d = require('../data/quest_enemy.json');
+  const ev = r => { const e = qe.qeParseEvent(r); return [e.prefix, e.id, e.neg, e.disabled]; };
+  assert.deepEqual(ev('EV_QE_SY00Q03-NO'), ['QE', 'SY00Q03', true, false]);
+  assert.deepEqual(ev('EV_none-CC_CUT_X'), ['CC', 'CUT_X', false, true]);
+  assert.deepEqual(ev('EV_TC_SY01Q05_C'), ['TC', 'SY01Q05_C', false, false]);
+  assert.equal(ev('CARGO_COL-X')[0], '', 'manca EV_');
+  const quests = [{ id: 'A' }, { id: 'B', preRequisite: 'EV_QE_A EV_CC_CUT_X' }, { id: 'C', preRequisite: 'EV_TC_B_1', lockConditions: 'EV_none-QE_A' }], links = qe.qeLinks(quests, [{ id: 'B_1', questId: 'B' }]);
+  assert.deepEqual(links.map(l => [l.from, l.to, l.step]), [['A', 'B', ''], ['B', 'C', 'B_1']]);
+  assert.equal(qe.qeWouldLoop(links, 'C', 'A'), true);
+  assert.equal(qe.qeWouldLoop(links, 'A', 'C'), false);
+  // sui dati veri (che contengono un anello): tutte le schede hanno un posto e nessuna si sovrappone
+  const all = qe.qeLinks(d.quests, d.steps), pos = [...qe.qeLayout(d.quests.map(q => q.id), all, 268, 156).values()];
+  assert.equal(pos.length, d.quests.length);
+  for (let i = 0; i < pos.length; i++) for (let j = i + 1; j < pos.length; j++) assert.ok(Math.abs(pos[i].x - pos[j].x) >= 268 || Math.abs(pos[i].y - pos[j].y) >= 156);
+  for (const [k, l] of [['quest', d.quests], ['passi', d.steps], ['archetipi', d.archetypes]]) assert.equal(new Set(l.map(x => x.id)).size, l.length, 'ID doppi: ' + k);
+  const sc = { hp: .2, damage: .4, damageSecondary: .1 }, en = new Map([['E', { id: 'E', ruleId: 'R', tier: 1, integrity: 1200, shield: 0, dps: 140 }]]), ar = new Map([['R', { id: 'R', AttackRateSecondary: 0 }]]);
+  const t = qe.qeGroupTotals([{ id: 'E', qty: 2, tier: 0 }], en, ar, sc);
+  assert.ok(Math.abs(t.hp - 2000) < 1e-6 && Math.abs(t.dps - 200) < 1e-6, 'il tier proprio del nemico viene tolto prima di applicare quello del passo');
+  const s = (id, qty, unknown = []) => ({ id, enemies: qty ? [{ id: 'E', qty, tier: 0 }] : [], unknown }), df = qe.qeDifficulty([s('1', 1), s('2', 2), s('3', 3, [{}]), s('4', 0)], en, ar, sc);
+  assert.deepEqual([...df].map(([k, v]) => [k, v.score, v.partial]), [['1', 1, false], ['2', 51, false], ['3', 100, true]]);
+});
+
+test('T51b calcolatore: giudizi delle battaglie di prova del 29/12/2026, lista vuota, sconfitta', () => {
+  const qe = require('../quest_enemy.js'), pl = { integrity: 15000, shield: 6000, dps: 3547 }, sc = { hp: .2, damage: .4, damageSecondary: .4 };
+  const en = new Map([['M', 5500, 1200], ['G', 7000, 1556], ['D', 550, 1265], ['J', 28000, 6217]].map(([id, integrity, dps]) => [id, { id, integrity, shield: 0, dps, tier: 0 }]));
+  const f = o => qe.qeFight(pl, Object.entries(o).map(([id, qty]) => ({ id, qty, tier: 0 })), en, new Map(), sc, 1);
+  for(const o of [{ M: 2 }, { M: 3, D: 2 }, { M: 5 }, { M: 2, G: 1 }, { M: 4 }, { D: 3, J: 1 }, { G: 2 }, { J: 1 }, { M: 2, D: 2 }, { M: 3 }, { G: 3 }]) assert.strictEqual(f(o).verdict, 'Facile', JSON.stringify(o));
+  assert.strictEqual(f({ D: 6 }).verdict, 'Equilibrato');
+  assert.strictEqual(f({}).loss, 0);
+  assert.strictEqual(f({ M: 60 }).verdict, 'Probabile sconfitta');
+});
+test('T52 quest, passi e archetipi: importazione, modifica, campi non validi, ripristino, cronologia, nuova migrazione', async () => {
+  const src = require('../data/quest_enemy.json');
+  const get = async () => (await api('GET', '/api/quest-enemy', null, AUTH)).json;
+  const g = await get();
+  assert.equal(g.quests.items.length, src.quests.length); assert.equal(g.steps.items.length, src.steps.length); assert.equal(g.archetypes.items.length, src.archetypes.length);
+  const q = src.quests.find(x => x.id === 'SY01Q12'), url = '/api/quests/SY01Q12';
+  assert.equal(q.variants.length, 2, 'le due righe del foglio restano da decidere');
+  const r = await api('PUT', url, { fields: { title: 'Prova quest', preRequisite: 'EV_QE_SY00Q03' } }, AUTH);
+  assert.equal(r.json.current.title, 'Prova quest'); assert.equal(r.json.original.title, q.title);
+  for (const f of [{ id: 'X' }, { level: -1 }, { label: 'ALTRO' }, { inventato: 1 }, {}]) assert.equal((await api('PUT', url, { fields: f }, AUTH)).status, 400);
+  assert.equal((await api('PUT', '/api/quests/NON-ESISTE', { fields: { title: 'x' } }, AUTH)).status, 404);
+  assert.ok((await api('GET', '/api/history?q=SY01Q12', null, AUTH)).json.items.some(i => i.field === 'title' && i.new === 'Prova quest'));
+  assert.deepEqual((await api('POST', url + '/revert', null, AUTH)).json.current, q);
+  assert.equal((await api('PUT', '/api/quest-steps/' + src.steps[0].id, { fields: { title: 'Prova passo' } }, AUTH)).status, 200);
+  assert.equal((await api('PUT', '/api/archetypes/' + src.archetypes[0].id, { fields: { MaxSpeed: 1 } }, AUTH)).json.current.MaxSpeed, 1);
+  assert.equal((await api('PUT', '/api/archetypes/' + src.archetypes[0].id, { fields: { MaxSpeed: 'x' } }, AUTH)).status, 400);
+  assert.deepEqual((await api('POST', '/api/quest-enemy/reset-all', null, AUTH)).json.archetypes.items, src.archetypes);
+
+  const { DatabaseSync } = require('node:sqlite');
+  const { migrate } = require('../scripts/quest_enemy');
+  const db = new DatabaseSync(':memory:'), f = path.join(tmp, 'quest_enemy.json');
+  const write = title => fs.writeFileSync(f, JSON.stringify({ quests: [{ id: 'a', title, level: 1 }], steps: [], archetypes: [], reference: {} }));
+  write('uno'); assert.equal(migrate(db, f).inserted, 1);
+  db.prepare("UPDATE quests SET current_json = ?").run(JSON.stringify({ id: 'a', title: 'uno', level: 9 }));
+  write('due'); assert.equal(migrate(db, f).refreshed, 1);
+  assert.deepEqual(JSON.parse(db.prepare('SELECT current_json j FROM quests').get().j), { id: 'a', title: 'due', level: 9 }, 'la modifica fatta nell\'app resta, il resto si aggiorna');
+  assert.equal(migrate(db, f).refreshed, 0);
+});
+
+test('T53 dizionario degli eventi: tutti i prefissi usati dalle quest, una riga eliminata non ritorna', async () => {
+  const qe = require('../quest_enemy.js'), d = require('../data/quest_enemy.json');
+  const items = (await api('GET', '/api/event-types', null, AUTH)).json.items, known = new Set(items.map(i => i.prefix));
+  assert.deepEqual(qe.qeEventCatalog(d.quests, d.steps).filter(e => e.prefix && !known.has(e.prefix)).map(e => e.raw), []);
+  const qs = items.find(i => i.prefix === 'QS');
+  assert.equal(qs.verified, 1); assert.ok(qs.description);
+  assert.equal((await api('PUT', '/api/event-types/' + qs.id, { name: qs.name, prefix: 'QS', verified: false }, AUTH)).status, 200);
+  const after = (await api('GET', '/api/event-types', null, AUTH)).json.items.find(i => i.prefix === 'QS');
+  assert.equal(after.verified, 0); assert.equal(after.description, qs.description, 'i campi non inviati restano');
+  const { DatabaseSync } = require('node:sqlite'), mk = require('../scripts/event_types'), db = new DatabaseSync(':memory:'), opt = { db, sendJson() {}, readJsonBody() {} };
+  mk(opt); const n = db.prepare('SELECT count(*) n FROM event_types').get().n;
+  db.exec("DELETE FROM event_types WHERE prefix = 'WO'"); mk(opt);
+  assert.equal(db.prepare('SELECT count(*) n FROM event_types').get().n, n - 1);
+});
+
+test('T55 giver delle quest letti da Unreal: globali ovunque tranne tre in The Hole, due quest con due giver', () => {
+  const d = require('../data/quest_enemy.json'), g = d.reference.givers;
+  assert.equal(Object.keys(g).length, 22);
+  assert.deepEqual(Object.keys(g).filter(k => !g[k].global).sort(), ['QGS2IronMoon', 'QGS2Mutoid', 'QGS2Sesamus']);
+  const real = id => Object.keys(g).filter(k => g[k].quests.includes(id)).sort().join();
+  assert.deepEqual(d.quests.filter(q => real(q.id) !== q.giver).map(q => q.id).sort(), ['SY01Q12', 'SY01Q32']);
+  assert.equal(d.quests.filter(q => !g[q.giver].global).length, 10);
+});
+
+test('T54 Outpost Conquest: catene, ruoli, controlli, esportazione, ripristino', async () => {
+  const B = '/api/outpost-conquest', U = B + '/Conquest_Actor_Iron_Outpost_A';
+  const put = steps => api('PUT', U, { fields: { steps } }, AUTH);
+  const l = (await api('GET', B, null, AUTH)).json;
+  assert.deepEqual(l.items.map(o => o.id), ['A', 'B', 'C'].map(x => 'Conquest_Actor_Iron_Outpost_' + x));
+  const ids = (await api('GET', '/api/identities', null, AUTH)).json.items.filter(r => r.UtilizzoInEditor === 'utilizzato');
+  const tur = ids.find(r => r.Type === 'TURRET').id, obj = ids.find(r => r.Type === 'INTERACTABLE').id;
+  const steps = [
+    { randomPool: true, candidates: [{ type: 'DestroyTurrets', targets: [{ identity: tur, quantity: 3 }], completionEvent: 'EV_X' }, { type: 'ClearEnemiesInRadius', radius: 600000 }] },
+    { randomPool: false, candidates: [{ type: 'InteractWithObjects', targets: [{ identity: obj }] }] },
+  ];
+  let r = await put(steps);
+  assert.equal(r.status, 200);
+  assert.equal(r.json.problems['Conquest_Actor_Iron_Outpost_A'].filter(p => /non ha il ruolo/.test(p)).length, 2);
+  assert.equal((await api('GET', U + '/export', null, AUTH)).status, 409, 'incompleta: non si esporta');
+  const role = (id, v) => api('PUT', '/api/identities/' + encodeURIComponent(id), { fields: { RuoloOutpost: v } }, AUTH);
+  assert.equal((await role(tur, 'Boh')).status, 400);
+  assert.equal((await role(tur, 'Turret')).json.current.RuoloOutpost, 'Turret');
+  await role(obj, 'Interactable');
+  const x = (await api('GET', U + '/export', null, AUTH)).json;
+  assert.equal(x.outpostActor, 'Conquest_Actor_Iron_Outpost_A');
+  assert.deepEqual(x.steps[0].candidates[0], { type: 'DestroyTurrets', targets: [{ identity: tur, quantity: 3 }], completionEvent: 'EV_X' });
+  assert.deepEqual(x.steps[1], { randomPool: false, candidates: [{ type: 'InteractWithObjects', targets: [{ identity: obj, quantity: null }] }] });
+  assert.deepEqual(Object.keys(x.identities).sort(), [tur, obj].sort());
+  for (const bad of [[{ randomPool: true }], [{ randomPool: false, candidates: [{ type: 'Boh' }] }], [{ randomPool: false, candidates: [{ type: 'DestroyTurrets', targets: [{ identity: 'zz' }] }] }],
+    [{ randomPool: false, candidates: [{ type: 'ClearEnemiesInRadius', radius: -1 }] }], [{ randomPool: false, candidates: [{ type: 'DestroyTurrets', targets: [{ identity: tur, quantity: 0 }] }] }]]) assert.equal((await put(bad)).status, 400);
+  r = await put([steps[1], steps[0]]);
+  assert.ok(r.json.problems['Conquest_Actor_Iron_Outpost_A'].some(p => /ultimo passo/.test(p)));
+  assert.equal((await api('DELETE', U, null, AUTH)).status, 400);
+  assert.equal((await api('POST', B, { id: 'Prova_1' }, AUTH)).json.items.length, 4);
+  assert.equal((await api('POST', B, { id: 'Prova_1' }, AUTH)).status, 409);
+  assert.equal((await api('POST', B, { id: 'a b' }, AUTH)).status, 400);
+  assert.equal((await api('DELETE', B + '/Prova_1', null, AUTH)).json.items.length, 3);
+  assert.deepEqual((await api('POST', U + '/revert', null, AUTH)).json.items[0].steps, []);
+  assert.ok((await api('GET', '/api/history?q=Conquest_Actor_Iron_Outpost_A', null, AUTH)).json.items.length);
+  await api('POST', '/api/identities/reset-all', null, AUTH);
+});

@@ -1,0 +1,42 @@
+// Dizionario degli eventi: prefisso dopo "EV_", significato e a cosa si riferisce il resto del nome.
+// verified = letto nel codice o negli asset di Unreal (analisi del 23-24/12/2026 in HS Data Editor).
+// Gli altri compaiono nei compiti del foglio Quests: il nome è una proposta ricavata dai testi, da confermare.
+'use strict';
+module.exports = [
+  // prefisso, nome, descrizione, a cosa si riferisce, verificato
+  ['QE', 'Quest end', 'La quest indicata è finita. Con "-NO" in fondo indica l\'esito negativo o alternativo.', 'ID quest', true],
+  ['QS', 'Quest start', 'La quest indicata è partita.', 'ID quest', true],
+  ['TC', 'Step complete', 'Il passo indicato di una quest è completato.', 'ID passo', true],
+  ['TST', 'Step start', 'Il passo indicato di una quest è partito.', 'ID passo', true],
+  ['QF', 'Quest fail', 'Il passo indicato è fallito.', 'ID passo', true],
+  ['IC', 'Interaction complete', 'Il giocatore ha usato un oggetto interagibile.', 'Oggetto (INT-…)', true],
+  ['DE', 'Damage / destroy', 'Il bersaglio indicato è stato distrutto.', 'Bersaglio', true],
+  ['CC', 'Cutscene complete', 'Il filmato indicato è terminato.', 'Filmato (CUT_…)', true],
+  ['RP', 'Reach point', 'Il giocatore è entrato nella zona indicata.', 'Zona', true],
+  ['RE', 'Reach station', 'Il giocatore ha attraccato alla stazione.', 'Stazione (SS-…)', true],
+  ['EG', 'Enter gate', 'Il giocatore ha attraversato il gate.', 'Gate (GA-…)', true],
+  ['CA', 'Cargo acquired', 'Il giocatore ha raccolto il materiale.', 'Materiale (COL-…)', true],
+  ['BU', 'Buy', 'Il giocatore ha comprato l\'oggetto o il modulo.', 'Oggetto o modulo', true],
+  ['SE', 'Sell', 'Il giocatore ha venduto il materiale. Tra parentesi quantità e stazione.', 'Materiale', true],
+  ['MM', 'Module mount', 'Il modulo è stato montato sulla nave.', 'Modulo (MOD…)', true],
+  ['MR', 'Module remove', 'Il modulo o l\'oggetto è stato rimosso.', 'Modulo o oggetto', true],
+  ['CR', 'Credits reached', 'Previsto dal codice, ma nessuna quest lo usa.', 'Crediti', false],
+  ['WO', 'Wave over', 'L\'ondata di nemici è stata superata.', 'Ondata', false],
+  ['EGE', 'Enemy group eliminated', 'Il gruppo di nemici è stato eliminato.', 'Gruppo (ENEG-…)', false],
+  ['DC', 'Dialogue complete', 'Il dialogo legato all\'evento indicato è terminato.', 'Evento del dialogo', false],
+  ['TSC', 'Tutorial step complete', 'Il comando spiegato dal tutorial è stato eseguito.', 'Comando', false],
+  ['EXG', 'Exit gate', 'Il giocatore è uscito dal gate di un\'area.', 'Gate (SG-…)', false],
+  ['CQ', 'Combat event complete', 'L\'evento di combattimento è stato superato.', 'Evento', false],
+  ['DMG', 'Damage received', 'Il bersaglio è stato colpito.', 'Bersaglio (TM-…)', false],
+  ['ZERODMG', 'Shield broken', 'La protezione del bersaglio è stata annullata.', 'Bersaglio (TM-…)', false],
+  ['SND', 'Send', 'Il giocatore ha inviato il materiale.', 'Materiale (COL-…)', false],
+  ['SL', '', '', 'Nemico (EN-…)', false],
+  ['EF', 'Escort / follow', 'Legato a un\'unità da scortare o seguire.', 'Unità', false],
+  ['CAPY', 'Escort', 'Legato al carico da scortare.', 'Carico', false],
+  ['VR', '', '', 'Segnale di quest', false],
+  ['GI', 'Group interaction', 'Un gruppo di oggetti è stato attivato insieme.', 'ID passo', false],
+  ['GO', '', '', 'Luogo', false],
+  ['AGC', '', '', 'Bersaglio (TM-…)', false],
+  ['SR', '', '', 'Risorsa del giocatore', false],
+  ['FCQ', '', '', 'Combattimento', false],
+];

@@ -15,6 +15,11 @@ on:
       - VERSION
       - scripts/migrate_to_db.js
       - scripts/migrate_enemies_to_db.js
+      - scripts/quest_enemy.js
+      - quest_enemy.js
+      - outpost_conquest.js
+      - scripts/outpost_conquest.js
+      - scripts/migrate_identities_to_db.js
       - scripts/migrate_entities_to_db.js
       - scripts/sheet_mappings.js
       - scripts/unreal_bridge.js
@@ -48,6 +53,7 @@ on:
       - scripts/translations.js
       - scripts/unlock_conditions.js
       - scripts/event_types.js
+      - scripts/event_dictionary.js
       - scripts/unreal/producer_apply.py
       - scripts/unreal/producer_assets.py
       - scripts/unreal/tabs_read.py

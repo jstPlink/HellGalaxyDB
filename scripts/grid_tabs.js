@@ -16,6 +16,13 @@ const GRID_TABS = {
   // solo le due pagine usate, copia fedele di sola lettura.
   stationlocks: { key: 'stationlocks', sheetName: 'GenericLockRules', keyEnv: 'HG_STN_SHEET_KEY', gidEnv: 'HG_STN_GID_LOCKS', mockEnv: 'HG_STN_MOCK_LOCKS' },
   stationrules: { key: 'stationrules', sheetName: 'SpaceStationRules', keyEnv: 'HG_STN_SHEET_KEY', gidEnv: 'HG_STN_GID_RULES', mockEnv: 'HG_STN_MOCK_RULES' },
+  // Foglio "HS - Identities": copie fedeli di sola lettura; la scheda DATABASE › Identities usa la tabella "identities".
+  idbase: { key: 'idbase', sheetName: 'IdentitiesBase', keyEnv: 'HG_ID_SHEET_KEY', gidEnv: 'HG_ID_GID_BASE', mockEnv: 'HG_ID_MOCK_BASE', trimEmpty: ['BluePrint', 'EventID'] },
+  idzone: { key: 'idzone', sheetName: 'IdentitiesZone', keyEnv: 'HG_ID_SHEET_KEY', gidEnv: 'HG_ID_GID_ZONE', mockEnv: 'HG_ID_MOCK_ZONE', trimEmpty: ['BluePrint', 'EventID'] },
+  idnpc: { key: 'idnpc', sheetName: 'IdentitiesNPC', keyEnv: 'HG_ID_SHEET_KEY', gidEnv: 'HG_ID_GID_NPC', mockEnv: 'HG_ID_MOCK_NPC', trimEmpty: ['BluePrint', 'EventID'] },
+  idwidgets: { key: 'idwidgets', sheetName: 'IdentityWidgets', keyEnv: 'HG_ID_SHEET_KEY', gidEnv: 'HG_ID_GID_WIDGETS', mockEnv: 'HG_ID_MOCK_WIDGETS' },
+  idreach: { key: 'idreach', sheetName: 'ReachPointBehaviour', keyEnv: 'HG_ID_SHEET_KEY', gidEnv: 'HG_ID_GID_REACH', mockEnv: 'HG_ID_MOCK_REACH' },
+  idcarto: { key: 'idcarto', sheetName: 'CartographyRule', keyEnv: 'HG_ID_SHEET_KEY', gidEnv: 'HG_ID_GID_CARTO', mockEnv: 'HG_ID_MOCK_CARTO' },
   eventtexts: { key: 'eventtexts', sheetName: 'EventTexts', keyEnv: 'HG_EVT_SHEET_KEY', gidEnv: 'HG_EVT_GID_EVENTTEXTS', mockEnv: 'HG_EVT_MOCK_EVENTTEXTS' },
 };
 
@@ -109,6 +116,9 @@ module.exports = function createGridHandler({ db, sendJson, readJsonBody, SheetE
     }
     const g = parseGrid(text);
     if (!g.headers.length) throw new SheetError(`Il tab ${cfg.sheetName} risulta vuoto.`, 502);
+    // Righe finali predisposte ma non compilate (solo GUID e formule, senza Blueprint né EventID): non sono dati.
+    const need = (cfg.trimEmpty || []).map(h => g.headers.indexOf(h));
+    if (need.length && !need.includes(-1)) while (g.rows.length && need.every(i => !g.rows[g.rows.length - 1][i])) g.rows.pop();
     return g;
   }
 
