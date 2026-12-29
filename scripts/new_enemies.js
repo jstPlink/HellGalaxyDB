@@ -84,10 +84,11 @@ function migrate(db, jsonPath = JSON_PATH) {
   db.exec('BEGIN IMMEDIATE');
   try {
     const get = db.prepare('SELECT * FROM new_enemies WHERE id = ?');
-    // righe create prima del campo Nome: il vecchio id diventa il nome visibile
+    // righe create prima di un campo nuovo: prendono il valore predefinito (per il Nome, il vecchio id)
+    const blank = o => Object.fromEntries(FIELDS.filter(f => o[f.key] === undefined).map(f => [f.key, f.key === 'Name' ? o.id : f.def]));
     for (const r of db.prepare('SELECT * FROM new_enemies').all()) {
-      const fill = j => { const o = JSON.parse(j); return JSON.stringify(o.Name === undefined ? { ...o, Name: o.id } : o); };
-      if (JSON.parse(r.original_json).Name === undefined) db.prepare('UPDATE new_enemies SET current_json = ?, original_json = ? WHERE id = ?').run(fill(r.current_json), fill(r.original_json), r.id);
+      const fill = j => { const o = JSON.parse(j); return JSON.stringify({ ...o, ...blank(o) }); };
+      if ([r.original_json, r.current_json].some(j => Object.keys(blank(JSON.parse(j))).length)) db.prepare('UPDATE new_enemies SET current_json = ?, original_json = ? WHERE id = ?').run(fill(r.current_json), fill(r.original_json), r.id);
     }
     // "previous" = vecchio id (o elenco di vecchi id) di un nemico rinominato: la riga cambia nome e conserva le modifiche fatte nell'app
     for (const { previous, ...r } of rows) {

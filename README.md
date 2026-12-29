@@ -172,6 +172,9 @@ Sul PC dove lavori con l'Editor Unreal: nell'app clic su **"Agente: non connesso
 - **Controlli**: segnala valori fuori elenco, chiavi mancanti e righe orfane (sola lettura).
 - Gli indirizzi dei fogli Google sono già nell'app (`scripts/sheets_defaults.json`): "Scarica dal foglio" funziona anche sul NAS.
 
+## Novità v0.2.22 (2026-12-29)
+- **New Enemies**: colonne più strette, con le intestazioni scritte una parola per riga.
+
 ## Novità v0.2.21 (2026-12-29)
 - **DATABASE › Danno proiettili**: quanto danno fa ogni proiettile su scudo, scafo, creature e fantasmi, e quali nuovi nemici lo usano. Sola lettura, valori letti dal gioco.
 

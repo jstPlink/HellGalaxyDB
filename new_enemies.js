@@ -70,11 +70,15 @@ function neRows(){
 function neFaction(v){ return v === 'FACTION_PIRATES' ? 'BATIKI' : v.replace('FACTION_', ''); } // stessa fazione, nome scelto dal progetto
 function neShow(f, v){ return f.text ? escapeHtml(v || '—') : f.options ? escapeHtml(f.key === 'Faction' ? neFaction(v) : v) : f.pct ? qeNum(v * 100, 1) + '%' : qeNum(v, 2); }
 
+// Intestazione stretta: una parola per riga.
+function neHead(l){ return l.split(' '); }
+function neHeadHtml(l){ return neHead(l).map(escapeHtml).join('<br>'); }
+
 function renderNewEnemies(){
   const root = document.getElementById('panel-newenemies'), rows = neRows(), F = NE.fields, groups = [];
   F.forEach((f, i) => { const g = groups[groups.length - 1]; if(g && g.name === f.group) g.n++; else groups.push({ name: f.group, n: 1, at: i }); });
   const first = new Set(groups.map(g => g.at)), id = v => escapeHtml(v);
-  const th = (k, l, cls) => '<th data-ne-sort="' + k + '" class="' + (cls || '') + (neUi.sortKey === k ? ' sorted' : '') + '" style="cursor:pointer">' + escapeHtml(l) + '<span class="arrow">' + (neUi.sortKey === k ? (neUi.sortDir === 1 ? '↑' : '↓') : '') + '</span></th>';
+  const th = (k, l, cls) => '<th data-ne-sort="' + k + '" class="' + (cls || '') + (neUi.sortKey === k ? ' sorted' : '') + '" style="cursor:pointer">' + neHeadHtml(l) + '<span class="arrow">' + (neUi.sortKey === k ? (neUi.sortDir === 1 ? '↑' : '↓') : '') + '</span></th>';
   const level = NE_LEVELS[neUi.level][0], at = neUi.level === 1 ? '' : ' a ' + level;
   qeKeepFocus(root, '<div class="stats">' + qeStat([['Nuovi nemici', NE.items.length, true], ['Minaccia max' + at, qeNum(Math.max(0, ...NE.items.map(e => neStats(e, neUi.level).threatIndex)))], ['Modificati', neDirtyCount()]]) + '</div>'
     + '<div class="toolbar">' + qeSearch('neSearch', 'Cerca nome, fazione, arma o stile&hellip;', neUi.search)
@@ -83,11 +87,11 @@ function renderNewEnemies(){
     + neFormHtml()
     + '<div class="chart-card"><div class="chart-head"><div class="chart-title">Indice di minaccia<span class="sub">&nbsp;&middot; &radic;(vita totale &times; danni al secondo), difficoltà ' + level + '</span></div></div><div class="chart-legend" id="neClassLegend"></div><div class="chart-scroll"><svg id="neThreatChart"></svg></div></div>'
     + '<div class="chart-card"><div class="chart-head"><div class="chart-title">Sopravvivenza vs potenza di fuoco<span class="sub">&nbsp;&middot; EHP = vita totale (integrit&agrave; + scudo), DPS = danni al secondo, scala logaritmica, difficoltà ' + level + '</span></div></div><div class="chart-scroll"><svg id="neScatterChart"></svg></div></div>'
-    + '<div class="table-shell"><div class="table-scroll"><table class="qe-table"><thead><tr class="qe-over"><th></th>' + groups.map(g => '<th colspan="' + g.n + '" class="qe-first">' + escapeHtml(g.name) + '</th>').join('') + '<th class="qe-first">Calcolata' + at + '</th><th class="qe-first">Sostituisce</th><th></th></tr><tr>'
-    + th('id', 'ID') + F.map((f, i) => th(f.key, f.label, first.has(i) ? 'qe-first' : '')).join('') + th('threatIndex', 'Minaccia', 'qe-first') + '<th class="qe-first">Dove si trova</th><th></th></tr></thead><tbody>'
+    + '<div class="table-shell"><div class="table-scroll"><table class="qe-table ne-table"><thead><tr class="qe-over"><th></th>' + groups.map(g => '<th colspan="' + g.n + '" class="qe-first">' + (g.n > 1 ? escapeHtml(g.name) : neHeadHtml(g.name)) + '</th>').join('') + '<th class="qe-first">Calcolata' + at + '</th><th class="qe-first">Sostituisce</th><th></th></tr><tr>'
+    + th('id', 'ID') + F.map((f, i) => th(f.key, f.label, first.has(i) ? 'qe-first' : '')).join('') + th('threatIndex', 'Minaccia', 'qe-first') + '<th class="qe-first">' + neHeadHtml('Dove si trova') + '</th><th></th></tr></thead><tbody>'
     + (rows.map(e => '<tr data-ne-row="' + id(e.id) + '"><td class="nowrap"><strong>' + id(e.id) + '</strong>' + (neDirty(e) ? ' <button class="btn ghost small" data-ne="revert" style="padding:2px 6px;font-size:10px" title="Ripristina i valori originali">↺</button>' : '') + '</td>'
-      + F.map((f, i) => f.key === 'Faction' && neNameFaction(e.id, NE.factions) ? '<td class="nowrap' + (first.has(i) ? ' qe-first' : '') + '" title="Fissa: è nel nome. Per cambiarla duplica il nemico.">' + neShow(f, e[f.key]) + ' <span class="qe-dim">fissa</span></td>' : '<td class="editable-cell' + (f.options || f.text ? ' nowrap' : ' num-cell') + (first.has(i) ? ' qe-first' : '') + '" data-k="' + f.key + '" title="' + f.key + '">' + neShow(f, e[f.key]) + '</td>').join('')
-      + '<td class="num-cell qe-first" title="Vita totale ' + qeNum(e.ehp) + ' · danni al secondo ' + qeNum(e.dps) + '" style="color:var(--accent);font-weight:600">' + qeNum(e.threatIndex) + '</td><td class="nowrap qe-first">' + neWhere(e) + '</td>'
+      + F.map((f, i) => f.key === 'Faction' && neNameFaction(e.id, NE.factions) ? '<td class="nowrap' + (first.has(i) ? ' qe-first' : '') + '" title="Fissa: è nel nome. Per cambiarla duplica il nemico.">' + neShow(f, e[f.key]) + '<br><span class="qe-dim">fissa</span></td>' : '<td class="editable-cell' + (f.text ? '' : f.options ? ' nowrap' : ' num-cell') + (first.has(i) ? ' qe-first' : '') + '" data-k="' + f.key + '" title="' + f.key + '">' + neShow(f, e[f.key]) + '</td>').join('')
+      + '<td class="num-cell qe-first" title="Vita totale ' + qeNum(e.ehp) + ' · danni al secondo ' + qeNum(e.dps) + '" style="color:var(--accent);font-weight:600">' + qeNum(e.threatIndex) + '</td><td class="qe-first ne-where">' + neWhere(e) + '</td>'
       + '<td class="nowrap"><button class="btn ghost small" data-ne="copy" title="Crea un nuovo nemico con questi valori">Duplica</button>' + (NE.seeded.includes(e.id) ? '' : ' <button class="btn ghost small" data-ne="delete" title="Elimina">&#128465;</button>') + '</td></tr>').join('')
       || '<tr class="empty-row"><td colspan="' + (F.length + 4) + '">Nessun nemico trovato.</td></tr>') + '</tbody></table></div></div>');
   renderEnemyThreatChart(rows, 'neThreatChart', 'neClassLegend');
@@ -167,4 +171,4 @@ function neInit(){
     else if(td && !e.target.closest('input,select')) neEdit(td, id, NE.fields.find(f => f.key === td.dataset.k));
   });
 }
-if(typeof module !== 'undefined') module.exports = { neStats, neWeaponClass, neNextNumber, neFormName, pdEffect, pdUsers };
+if(typeof module !== 'undefined') module.exports = { neStats, neWeaponClass, neNextNumber, neFormName, neHead, pdEffect, pdUsers };

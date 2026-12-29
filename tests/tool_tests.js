@@ -1329,11 +1329,12 @@ test('T54 Outpost Conquest: catene, ruoli, controlli, esportazione, ripristino',
 });
 
 test('T56 nuovi nemici: seme, formule dei grafici, limiti, copia, eliminazione, ripristino, nuova migrazione', async () => {
-  const B = '/api/new-enemies', U = B + '/RD_Iron_110', { neStats, neNextNumber } = require('../new_enemies.js'), { migrate, check, nameFaction, nameProblem } = require('../scripts/new_enemies.js');
+  const B = '/api/new-enemies', U = B + '/RD_Iron_110', { neStats, neNextNumber, neHead } = require('../new_enemies.js'), { migrate, check, nameFaction, nameProblem } = require('../scripts/new_enemies.js');
   let r = await api('GET', B, null, AUTH);
   const e = r.json.items.find(x => x.id === 'RD_Iron_110');
   assert.equal(neNextNumber(['RD_Iron_010', 'RD_Iron_025', 'RD_Gold_090'], 'RD_Iron'), '030');
   assert.equal(neNextNumber([], 'CR_Zanion'), '010');
+  assert.deepEqual(neHead('Razzi lanciati insieme'), ['Razzi', 'lanciati', 'insieme']);
   assert.deepEqual(['0', '1', '2'].map(c => neNextNumber(['RD_Iron_010', 'RD_Iron_110', 'RD_Iron_120'], 'RD_Iron', c)), ['020', '130', '210']);
   assert.equal(neNextNumber(['RD_Iron_090'], 'RD_Iron', '0'), '001', 'fascia piena: primo numero libero');
   assert.deepEqual(['RD_Iron_010', 'RD_Batiki_010', 'RD_Jammer', 'CR_Ghost_010', 'RD_constructor_010'].map(nameFaction), ['FACTION_IRON', 'FACTION_PIRATES', '', '', '']);
@@ -1376,6 +1377,11 @@ test('T56 nuovi nemici: seme, formule dei grafici, limiti, copia, eliminazione, 
   assert.deepEqual([db.prepare('SELECT count(*) n FROM new_enemies').get().n, cur().id, cur().Shield, 'previous' in cur()], [1, 'RD_Iron_210', 7000, false]);
   // riga della v0.2.17 senza Nome: il vecchio id diventa il nome visibile, le modifiche restano
   const { Name, ...v17 } = { ...src, id: 'BrotherPickaxe' };
+  // nemico creato nell'app prima di un campo nuovo: prende il valore predefinito, il resto non cambia
+  { const { TurnRate, ...old } = { ...src, id: 'RD_Jammer', Shield: 7000 }, j = JSON.stringify(old);
+    db.prepare('INSERT INTO new_enemies VALUES (?, ?, ?, ?)').run('RD_Jammer', j, j, ''); migrate(db, f);
+    const x = JSON.parse(db.prepare("SELECT current_json AS j FROM new_enemies WHERE id = 'RD_Jammer'").get().j);
+    assert.deepEqual([x.TurnRate, x.Shield, check(x)], [60, 7000, '']); db.prepare("DELETE FROM new_enemies WHERE id = 'RD_Jammer'").run(); }
   // riga della v0.2.19 (RD_Iron_020)
   db.prepare('UPDATE new_enemies SET id = ?, current_json = ?, original_json = ?').run('RD_Iron_020', JSON.stringify({ ...src, id: 'RD_Iron_020', Shield: 7000 }), JSON.stringify({ ...src, id: 'RD_Iron_020' })); migrate(db);
   assert.deepEqual(row('RD_Iron_110'), ['Ogun', 7000]); assert.equal(row('RD_Iron_020'), null);
