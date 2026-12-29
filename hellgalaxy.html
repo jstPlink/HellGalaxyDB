@@ -590,7 +590,7 @@
   #agentPill{ cursor:pointer; }
   #agentPill:hover{ border-color: var(--accent); }
 </style>
-<script>try{ const t = localStorage.getItem('hellgalaxy_theme'); if(t !== 'dark') document.documentElement.dataset.theme = 'sheets'; }catch(e){ document.documentElement.dataset.theme = 'sheets'; }</script>
+<script>try{ if(localStorage.getItem('hellgalaxy_theme') === 'sheets') document.documentElement.dataset.theme = 'sheets'; }catch(e){ /* tema scuro, il predefinito */ }</script>
 <link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=IBM+Plex+Sans:wght@400;500;600;700&family=IBM+Plex+Mono:wght@400;500;600&display=swap">
 
 <div class="wrap">
@@ -1220,8 +1220,8 @@ function persistConnections(){ try{ localStorage.setItem('hellgalaxy_sheet_conne
 function persistOauth(){ try{ localStorage.setItem('hellgalaxy_oauth_client_id', oauthClientId); }catch(e){} }
 
 /* ============================== API CLIENT (server.js + SQLite) ============================== */
-// Se il server ha HG_API_TOKEN risponde 401: il token viene chiesto una volta e
-// tenuto in localStorage (solo in questo browser).
+// Se il server ha HG_API_TOKEN risponde 401: la password viene chiesta una volta sola (anche se più
+// richieste partono insieme), controllata subito e tenuta in localStorage (solo in questo browser).
 const HG_CLIENT_ID = Math.random().toString(36).slice(2, 10);
 function hgUserName(){ try{ return localStorage.getItem('hellgalaxy_user') || ''; }catch(e){ return ''; } }
 function hgSetUser(n, color){ try{ localStorage.setItem('hellgalaxy_user', n); if(color) localStorage.setItem('hellgalaxy_user_color', color); }catch(e){} }
@@ -1291,7 +1291,40 @@ async function hgLogin(forceChoose){
   });
 }
 async function hgSwitchUser(){ await hgLogin(true); hgRenderUserBtn(); if(typeof renderSettings === 'function') renderSettings(); if(typeof runUnrealSync === 'function') setTimeout(() => runUnrealSync(true), 500); }
-function apiToken(){ try{ return localStorage.getItem('hellgalaxy_api_token') || ''; }catch(e){ return ''; } }
+let hgTokenMem = ''; // riserva se il browser non permette localStorage
+function apiToken(){ try{ return localStorage.getItem('hellgalaxy_api_token') || hgTokenMem; }catch(e){ return hgTokenMem; } }
+function hgSaveToken(t){ hgTokenMem = t; try{ localStorage.setItem('hellgalaxy_api_token', t); }catch(e){} }
+// accetta anche la riga intera del file .env (HG_API_TOKEN=...), le virgolette e gli spazi attorno
+function hgCleanToken(v){ return String(v || '').trim().replace(/^HG_API_TOKEN\s*=\s*/i, '').replace(/^(["'])(.*)\1$/, '$2').trim(); }
+let hgPasswordPending = null; // una sola finestra per tutte le richieste rifiutate
+function hgAskPassword(){
+  if(hgPasswordPending) return hgPasswordPending;
+  hgPasswordPending = new Promise(resolve => {
+    const ov = document.createElement('div');
+    ov.id = 'passwordOverlay';
+    ov.style.cssText = 'position:fixed;inset:0;z-index:10001;background:var(--bg);display:flex;align-items:center;justify-content:center;padding:16px;overflow:auto';
+    ov.innerHTML = '<form style="background:var(--surface,var(--bg));border:1px solid var(--border);border-radius:10px;padding:24px;width:100%;max-width:420px;color:var(--text)">'
+      + '<h2 style="margin:0 0 4px">Hell Galaxy Database</h2><label for="hgPassword" style="display:block;margin:0 0 12px;color:var(--text-dim)">Password dell\'app (si inserisce una volta sola in questo browser)</label>'
+      + '<div style="display:flex;gap:8px"><input type="password" id="hgPassword" autocomplete="current-password" style="flex:1;min-width:0"><button type="submit" class="btn primary small">Entra</button></div>'
+      + '<p id="hgPasswordErr" role="alert" style="color:#d9534f;margin:8px 0 0;min-height:1em;font-size:13px"></p></form>';
+    document.body.appendChild(ov);
+    const input = ov.querySelector('#hgPassword'), btn = ov.querySelector('button'), err = ov.querySelector('#hgPasswordErr');
+    ov.querySelector('form').addEventListener('submit', async e => {
+      e.preventDefault();
+      const t = hgCleanToken(input.value);
+      if(!t){ err.textContent = 'Scrivi la password.'; return; }
+      btn.disabled = true; err.textContent = '';
+      try{
+        const r = await fetch('/api/users', {headers: {Authorization: 'Bearer ' + t}});
+        if(r.ok){ hgSaveToken(t); ov.remove(); hgPasswordPending = null; resolve(); return; }
+        err.textContent = r.status === 401 ? 'Password errata, riprova.' : 'Il server ha risposto ' + r.status + ', riprova.';
+      }catch(e2){ err.textContent = e2 instanceof TypeError ? 'Server non raggiungibile o password con caratteri non validi.' : e2.message; }
+      btn.disabled = false; input.select();
+    });
+    input.focus();
+  });
+  return hgPasswordPending;
+}
 async function apiFetch(url, opts){
   opts = opts || {};
   const doFetch = () => {
@@ -1301,10 +1334,12 @@ async function apiFetch(url, opts){
     headers['X-HG-User'] = encodeURIComponent(hgUserName()); headers['X-HG-Client'] = HG_CLIENT_ID;
     return fetch(url, Object.assign({}, opts, {headers}));
   };
+  const used = apiToken();
   let res = await doFetch();
   if(res.status === 401 && url.startsWith('/api/')){
-    const t = prompt('Il server richiede il token API (HG_API_TOKEN):');
-    if(t){ try{ localStorage.setItem('hellgalaxy_api_token', t.trim()); }catch(e){} res = await doFetch(); }
+    // se nel frattempo la password è già stata inserita, basta ripetere la richiesta
+    if(apiToken() === used) await hgAskPassword();
+    res = await doFetch();
   }
   return res;
 }

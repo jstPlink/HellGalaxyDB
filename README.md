@@ -150,7 +150,7 @@ non funziona più da solo (serve `server.js` per rispondere a `/api/*`): il
 vecchio link pubblicato non è più aggiornato.
 
 ## Aggiornamento 2026-10-08 (v0.2.2)
-- Tema chiaro "Fogli Google" predefinito; la versione dell'app è sotto il titolo (file `VERSION`).
+- Tema scuro predefinito (dalla v0.2.16; "Fogli Google", chiaro, si sceglie in Impostazioni); la versione dell'app è sotto il titolo (file `VERSION`).
 - **Leggi collegamenti Unreal** (sezione ENTITIES): etichette in uso / 0 utilizzi / senza BP / non in Unreal (sola lettura).
 - **Aggiorna il progetto** (barra in alto): Data Asset → DataTable → Blueprint → server, con lo stato di ogni passo; oggi solo anteprima (la scrittura su Unreal è bloccata).
 - Localization Master › Entities: la colonna ENGLISH è modificabile (doppio clic) e cambia anche Label/BriefDescription in ENTITIES.
