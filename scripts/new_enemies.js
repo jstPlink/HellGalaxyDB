@@ -1,7 +1,7 @@
 // Nuovi nemici semplificati (scheda DATABASE › New Enemies): una riga per Data Asset UHsShipEnemyData, senza tier.
 // Tabella con lo stesso schema dei nemici (id, current_json, original_json, updated_at); id = nome senza prefisso: BP_<id> è il Blueprint, DA_<id> il Data Asset.
 // Nomi: RD_<Fazione>_<numero> per i raider (fazione bloccata su quella del nome), CR_<Specie>_<numero> per le creature,
-// numeri a tre cifre a scaglioni di 10 (010 = il più debole); RD_<Nome> o CR_<Nome> per gli unici.
+// numeri a tre cifre a scaglioni di 10 per classe di pericolosità (0xx leggere, 1xx medie, 2xx pesanti; 010 = il più debole); RD_<Nome> o CR_<Nome> per gli unici.
 // Riempita da data/new_enemies.json a ogni avvio: le righe nuove si aggiungono, quelle cambiate alla fonte si aggiornano
 // conservando i campi modificati nell'app.
 //   GET    /api/new-enemies                {items, originals, seeded, fields, factions}
@@ -30,7 +30,7 @@ const FIELDS = [
   { key: 'Shield', label: 'Scudo', group: 'Vita', min: 0, def: 0 },
   { key: 'ShieldRechargeDelay', label: 'Attesa ricarica (s)', group: 'Vita', min: 0, def: 25 },
   { key: 'ShieldRechargeRate', label: 'Ricarica al secondo', group: 'Vita', min: 0, max: 1, pct: true, def: 0.1 },
-  { key: 'MainWeapon', label: 'Arma', group: 'Arma principale', options: ['GatlingIron', 'GatlingGold', 'Laser', 'Rocket'], def: 'GatlingIron' },
+  { key: 'MainWeapon', label: 'Arma', group: 'Arma principale', options: ['GatlingIron', 'GatlingGold', 'GatlingGeneric', 'Laser', 'Rocket'], def: 'GatlingIron' },
   { key: 'MinDamage', label: 'Danno minimo', group: 'Arma principale', min: 0, def: 0 },
   { key: 'MaxDamage', label: 'Danno massimo', group: 'Arma principale', min: 0, def: 0 },
   { key: 'ShotsPerSecond', label: 'Colpi al secondo', group: 'Arma principale', min: 0.01, def: 1 },
@@ -50,6 +50,7 @@ function nameProblem(id) {
   const m = String(id).match(/^(RD|CR)_([A-Za-z]+)(?:_(\d{3}))?$/);
   if (!m) return 'nome non valido: RD_Fazione_010, CR_Specie_010 oppure RD_Nome per gli unici';
   if (m[3] === '000') return 'il numero parte da 001';
+  if (m[3] > '299') return 'numero fuori dalle classi: 0xx leggere, 1xx medie, 2xx pesanti';
   const known = Object.keys(NAME_FACTIONS).find(k => k.toLowerCase() === m[2].toLowerCase());
   if (m[1] === 'CR') return '';
   if (/^pirates?$/i.test(m[2])) return 'per i pirati scrivi Batiki';

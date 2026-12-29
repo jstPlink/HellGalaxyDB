@@ -172,6 +172,10 @@ Sul PC dove lavori con l'Editor Unreal: nell'app clic su **"Agente: non connesso
 - **Controlli**: segnala valori fuori elenco, chiavi mancanti e righe orfane (sola lettura).
 - Gli indirizzi dei fogli Google sono già nell'app (`scripts/sheets_defaults.json`): "Scarica dal foglio" funziona anche sul NAS.
 
+## Novità v0.2.20 (2026-12-29)
+- **Enemies** e **New Enemies** hanno il pulsante giallo.
+- **New Enemies**: nove navi; il numero dell'ID indica la classe (0xx leggere, 1xx medie, 2xx pesanti) e il modulo "+ Nuovo nemico" la chiede e propone il primo numero libero. Ogun è ora `RD_Iron_110`.
+
 ## Novità v0.2.19 (2026-12-29)
 - **New Enemies**: si vede solo l'ID, senza i nomi degli asset di Unreal; aggiunti Fleece (`RD_Gold_010`) e Raider Alterizzato (`RD_GeneralEnemy_020`).
 

@@ -1329,19 +1329,21 @@ test('T54 Outpost Conquest: catene, ruoli, controlli, esportazione, ripristino',
 });
 
 test('T56 nuovi nemici: seme, formule dei grafici, limiti, copia, eliminazione, ripristino, nuova migrazione', async () => {
-  const B = '/api/new-enemies', U = B + '/RD_Iron_020', { neStats, neNextNumber } = require('../new_enemies.js'), { migrate, check, nameFaction, nameProblem } = require('../scripts/new_enemies.js');
+  const B = '/api/new-enemies', U = B + '/RD_Iron_110', { neStats, neNextNumber } = require('../new_enemies.js'), { migrate, check, nameFaction, nameProblem } = require('../scripts/new_enemies.js');
   let r = await api('GET', B, null, AUTH);
-  const e = r.json.items.find(x => x.id === 'RD_Iron_020');
+  const e = r.json.items.find(x => x.id === 'RD_Iron_110');
   assert.equal(neNextNumber(['RD_Iron_010', 'RD_Iron_025', 'RD_Gold_090'], 'RD_Iron'), '030');
   assert.equal(neNextNumber([], 'CR_Zanion'), '010');
+  assert.deepEqual(['0', '1', '2'].map(c => neNextNumber(['RD_Iron_010', 'RD_Iron_110', 'RD_Iron_120'], 'RD_Iron', c)), ['020', '130', '210']);
+  assert.equal(neNextNumber(['RD_Iron_090'], 'RD_Iron', '0'), '001', 'fascia piena: primo numero libero');
   assert.deepEqual(['RD_Iron_010', 'RD_Batiki_010', 'RD_Jammer', 'CR_Ghost_010', 'RD_constructor_010'].map(nameFaction), ['FACTION_IRON', 'FACTION_PIRATES', '', '', '']);
   for (const n of ['RD_Iron_010', 'CR_Zanion_010', 'RD_Jammer', 'RD_Batiki_010', 'RD_MaaLaxmi_020']) assert.equal(nameProblem(n), '', n);
-  for (const n of ['RD_Pirates_010', 'RD_Pirates', 'RD_Iron', 'RD_iron_010', 'RD_Boh_010', 'RD_Iron_10', 'RD_Iron_000', 'BP_RD_Iron_010', 'Prova']) assert.ok(nameProblem(n), n);
+  for (const n of ['RD_Pirates_010', 'RD_Pirates', 'RD_Iron', 'RD_iron_010', 'RD_Boh_010', 'RD_Iron_10', 'RD_Iron_000', 'RD_Iron_310', 'BP_RD_Iron_010', 'Prova']) assert.ok(nameProblem(n), n);
   assert.deepEqual(neStats(e), { ehp: 10500, dps: 1050, threatIndex: 3320 });
   assert.deepEqual([neStats(e, 0).ehp, neStats(e, 2).ehp, neStats(e, 2).dps], [4000, 26500, 1050], 'la difficoltà cambia solo vita e scudo');
   assert.equal(neStats({ ...e, RocketsPerLaunch: 3, RocketDamage: 1000 }).dps, 1350);
   assert.equal(r.json.fields.length, 17);
-  assert.deepEqual(r.json.items.map(x => [x.id, x.Name, x.replaces]).sort(), [['RD_GeneralEnemy_020', 'Raider Alterizzato', 'EN-PossessedRaider'], ['RD_Gold_010', 'Fleece', 'EN-Jewella'], ['RD_Iron_020', 'Ogun', 'EN-BrotherPickaxe']]);
+  assert.deepEqual(r.json.items.map(x => x.id + ' ' + x.Name).sort(), ['RD_Batiki_110 Gamma Batiki', 'RD_Batiki_120 Beta Batiki', 'RD_Batiki_130 Alpha Batiki', 'RD_GeneralEnemy_020 Raider Alterizzato', 'RD_Gold_010 Fleece', 'RD_Gold_020 Midas', 'RD_Gold_110 Kimya', 'RD_Iron_010 Xipe', 'RD_Iron_110 Ogun']);
   assert.ok(!/['">](BP|DA)_/.test(fs.readFileSync(path.join(ROOT, 'new_enemies.js'), 'utf8')), 'in pagina solo l\'ID');
   assert.ok(r.json.items.every(x => check(x) === ''));
   const olds = new Set(require('../data/enemies.json').enemies.map(x => x.id));
@@ -1359,21 +1361,26 @@ test('T56 nuovi nemici: seme, formule dei grafici, limiti, copia, eliminazione, 
   assert.equal((await api('PUT', B + '/RD_Jammer', { fields: { Faction: 'FACTION_EMPIRE' } }, AUTH)).status, 200, 'unico: fazione modificabile');
   assert.equal((await api('DELETE', U, null, AUTH)).status, 400, 'quelli letti da Unreal non si eliminano');
   for (const id of ['RD_Gold_050', 'RD_Jammer']) assert.equal((await api('DELETE', B + '/' + id, null, AUTH)).status, 200);
-  assert.ok((await api('GET', '/api/history?q=RD_Iron_020', null, AUTH)).json.items.some(h => h.field === 'Shield'));
+  assert.ok((await api('GET', '/api/history?q=RD_Iron_110', null, AUTH)).json.items.some(h => h.field === 'Shield'));
   assert.deepEqual((await api('POST', U + '/revert', null, AUTH)).json.items.find(x => x.id === e.id), r.json.originals[e.id]);
   // fonte aggiornata: valori nuovi, ma resta il campo cambiato nell'app
   const { DatabaseSync } = require('node:sqlite'), db = new DatabaseSync(':memory:'), f = path.join(tmp, 'ne.json');
   const write = x => fs.writeFileSync(f, JSON.stringify({ enemies: [x] })), cur = () => JSON.parse(db.prepare('SELECT current_json AS j FROM new_enemies').get().j);
+  const row = id => { const x = db.prepare('SELECT current_json AS j FROM new_enemies WHERE id = ?').get(id), o = x && JSON.parse(x.j); return o ? [o.Name, o.Shield] : null; };
   const src = r.json.originals[e.id]; write(src); migrate(db, f);
   db.prepare('UPDATE new_enemies SET current_json = ?').run(JSON.stringify({ ...src, Shield: 7000 }));
   write({ ...src, Shield: 4000, Integrity: 9000 }); migrate(db, f);
   assert.deepEqual([cur().Shield, cur().Integrity], [7000, 9000]);
   // rinomina alla fonte: stessa riga, modifiche conservate, fazione del nome
-  write({ ...src, id: 'RD_Iron_010', previous: ['Altro', e.id] }); migrate(db, f);
-  assert.deepEqual([db.prepare('SELECT count(*) n FROM new_enemies').get().n, cur().id, cur().Shield, 'previous' in cur()], [1, 'RD_Iron_010', 7000, false]);
+  write({ ...src, id: 'RD_Iron_210', previous: ['Altro', e.id] }); migrate(db, f);
+  assert.deepEqual([db.prepare('SELECT count(*) n FROM new_enemies').get().n, cur().id, cur().Shield, 'previous' in cur()], [1, 'RD_Iron_210', 7000, false]);
   // riga della v0.2.17 senza Nome: il vecchio id diventa il nome visibile, le modifiche restano
   const { Name, ...v17 } = { ...src, id: 'BrotherPickaxe' };
+  // riga della v0.2.19 (RD_Iron_020)
+  db.prepare('UPDATE new_enemies SET id = ?, current_json = ?, original_json = ?').run('RD_Iron_020', JSON.stringify({ ...src, id: 'RD_Iron_020', Shield: 7000 }), JSON.stringify({ ...src, id: 'RD_Iron_020' })); migrate(db);
+  assert.deepEqual(row('RD_Iron_110'), ['Ogun', 7000]); assert.equal(row('RD_Iron_020'), null);
+  db.prepare('DELETE FROM new_enemies').run(); db.prepare('INSERT INTO new_enemies VALUES (?, ?, ?, ?)').run('x', '{}', '{}', '');
   db.prepare('UPDATE new_enemies SET id = ?, current_json = ?, original_json = ?').run('BrotherPickaxe', JSON.stringify({ ...v17, Shield: 7000 }), JSON.stringify(v17)); migrate(db);
-  assert.deepEqual([cur().id, cur().Name, cur().Shield, check(cur())], ['RD_Iron_020', 'Ogun', 7000, '']);
+  assert.deepEqual(row('RD_Iron_110'), ['Ogun', 7000]); assert.equal(row('BrotherPickaxe'), null);
   db.close();
 });

@@ -20,18 +20,22 @@ function neStats(e, level){
 }
 // Fazione scritta nel nome (RD_<Fazione>_<numero>): in quel caso il campo Fazione è bloccato.
 function neNameFaction(id, factions){ const m = id.match(/^RD_([A-Za-z]+)_\d{3}$/); return (m && factions[m[1]]) || ''; }
-// Prossimo numero libero a scaglioni di 10 dopo il più alto del gruppo (010 = il più debole).
-function neNextNumber(ids, prefix){
-  const max = Math.max(0, ...ids.filter(i => i.startsWith(prefix + '_') && /^\d{3}$/.test(i.slice(prefix.length + 1))).map(i => Number(i.slice(-3))));
-  return String(Math.min(999, (Math.floor(max / 10) + 1) * 10)).padStart(3, '0');
+// La prima cifra del numero è la classe di pericolosità.
+const NE_CLASSES = [['0', 'Leggera (0xx)'], ['1', 'Media (1xx)'], ['2', 'Pesante (2xx)']];
+// Prossimo numero libero nella fascia della classe: a scaglioni di 10 dopo il più alto (010 = il più debole); '' se la fascia è piena.
+function neNextNumber(ids, prefix, cls){
+  const base = Number(cls || 0) * 100, used = ids.filter(i => i.startsWith(prefix + '_')).map(i => i.slice(prefix.length + 1)).filter(n => /^\d{3}$/.test(n)).map(Number).filter(n => n >= base && n < base + 100);
+  let n = (Math.floor(Math.max(base, ...used) / 10) + 1) * 10;
+  if(n >= base + 100){ n = base + 1; while(used.includes(n)) n++; }
+  return n < base + 100 ? String(n).padStart(3, '0') : '';
 }
 function neFormName(f){ const who = f.who.trim(); return !who ? '' : f.kind === 'unique' ? 'RD_' + who : (f.kind === 'creature' ? 'CR_' : 'RD_') + who + '_' + f.num; }
-function neFormNumber(f){ f.num = neNextNumber(NE.items.map(e => e.id), (f.kind === 'creature' ? 'CR_' : 'RD_') + f.who.trim()); }
+function neFormNumber(f){ f.num = neNextNumber(NE.items.map(e => e.id), (f.kind === 'creature' ? 'CR_' : 'RD_') + f.who.trim(), f.cls); }
 function neOpenForm(from){
   const m = (from || '').match(/^(RD|CR)_([A-Za-z]+)(_\d{3})?$/), src = NE.items.find(e => e.id === from);
   const kind = m && m[1] === 'CR' ? 'creature' : m && !m[3] ? 'unique' : 'raider';
   const byFaction = src && Object.keys(NE.factions).find(k => NE.factions[k] === src.Faction);
-  neUi.form = { from: from || '', kind, who: kind === 'raider' ? (byFaction || 'Iron') : kind === 'creature' ? m[2] : '', num: '010' };
+  neUi.form = { from: from || '', kind, who: kind === 'raider' ? (byFaction || 'Iron') : kind === 'creature' ? m[2] : '', cls: m && m[3] && m[3][1] < '3' ? m[3][1] : '0', num: '010' };
   neFormNumber(neUi.form); renderNewEnemies(); document.getElementById('neForm').scrollIntoView({ block: 'center' });
 }
 function neFormHtml(){
@@ -40,9 +44,9 @@ function neFormHtml(){
     + '<select class="selbox" data-nf="kind">' + qeOpts([['raider', 'Raider di una fazione'], ['creature', 'Creatura'], ['unique', 'Raider unico']], f.kind) + '</select>'
     + (f.kind === 'raider' ? '<select class="selbox" data-nf="who" title="Fazione">' + qeOpts(Object.keys(NE.factions).map(k => [k, k]), f.who) + '</select>'
       : '<input type="text" class="cell-input" style="width:auto;border:1px solid var(--border);border-radius:6px;padding:7px 9px" id="neFormWho" data-nf="who" maxlength="40" placeholder="' + (f.kind === 'creature' ? 'Specie, es. Zanion' : 'Nome proprio, es. Jammer') + '" value="' + escapeHtml(f.who) + '">')
-    + (f.kind === 'unique' ? '' : '<input type="text" class="cell-input" style="width:auto;border:1px solid var(--border);border-radius:6px;padding:7px 9px" data-nf="num" id="neFormNum" maxlength="3" size="4" title="Tre cifre, a scaglioni di 10: 010 è il più debole" value="' + escapeHtml(f.num) + '">')
+    + (f.kind === 'unique' ? '' : '<select class="selbox" data-nf="cls" title="Classe di pericolosità">' + qeOpts(NE_CLASSES, f.cls) + '</select><input type="text" class="cell-input" style="width:auto;border:1px solid var(--border);border-radius:6px;padding:7px 9px" data-nf="num" id="neFormNum" maxlength="3" size="4" title="Tre cifre, a scaglioni di 10: la prima è la classe, le altre due la forza nella classe" value="' + escapeHtml(f.num) + '">')
     + '<span class="mono" id="neFormName">' + escapeHtml(name ? 'ID ' + name : '—') + '</span><button class="btn primary" data-ne="create">Crea</button><button class="btn ghost" data-ne="cancel">Annulla</button></div>'
-    + '<div class="qe-dim">' + (f.kind === 'raider' ? 'La fazione del nome resta fissa: per cambiarla si duplica il nemico.' : f.kind === 'creature' ? 'Il numero indica la forza nella specie: 010 è il più debole.' : 'Per i nemici unici: la fazione resta modificabile.') + '</div></div>';
+    + '<div class="qe-dim">' + (f.kind === 'raider' ? 'La fazione del nome resta fissa: per cambiarla si duplica il nemico.' : f.kind === 'creature' ? 'Il numero indica classe e forza nella specie: 010 è il più debole.' : 'Per i nemici unici: la fazione resta modificabile.') + '</div></div>';
 }
 // Vecchio nemico sostituito ("replaces" in data/new_enemies.json) e dove compare oggi: serve a sapere dove rimpiazzarlo.
 function neWhere(e){
@@ -75,7 +79,7 @@ function renderNewEnemies(){
   qeKeepFocus(root, '<div class="stats">' + qeStat([['Nuovi nemici', NE.items.length, true], ['Minaccia max' + at, qeNum(Math.max(0, ...NE.items.map(e => neStats(e, neUi.level).threatIndex)))], ['Modificati', neDirtyCount()]]) + '</div>'
     + '<div class="toolbar">' + qeSearch('neSearch', 'Cerca nome, fazione, arma o stile&hellip;', neUi.search)
     + '<select class="selbox" data-ne-level title="Difficoltà del gioco usata per minaccia e grafici">' + qeOpts(NE_LEVELS.map((l, i) => [i, 'Difficoltà: ' + l[0]]), neUi.level) + '</select><button class="btn primary" data-ne="new">+ Nuovo nemico</button>'
-    + '<span class="qe-dim">Il Nome è quello visibile in gioco; Blueprint e Data Asset prendono il nome dall\'ID. Clicca una cella per modificarla. Le modifiche restano nell\'app: non vengono ancora inviate a Unreal.</span></div>'
+    + '<span class="qe-dim">Il Nome è quello visibile in gioco. Nell\'ID il numero indica la classe: 0xx leggere, 1xx medie, 2xx pesanti. Clicca una cella per modificarla. Le modifiche restano nell\'app: non vengono ancora inviate a Unreal.</span></div>'
     + neFormHtml()
     + '<div class="chart-card"><div class="chart-head"><div class="chart-title">Indice di minaccia<span class="sub">&nbsp;&middot; &radic;(vita totale &times; danni al secondo), difficoltà ' + level + '</span></div></div><div class="chart-legend" id="neClassLegend"></div><div class="chart-scroll"><svg id="neThreatChart"></svg></div></div>'
     + '<div class="chart-card"><div class="chart-head"><div class="chart-title">Sopravvivenza vs potenza di fuoco<span class="sub">&nbsp;&middot; EHP = vita totale (integrit&agrave; + scudo), DPS = danni al secondo, scala logaritmica, difficoltà ' + level + '</span></div></div><div class="chart-scroll"><svg id="neScatterChart"></svg></div></div>'
@@ -130,7 +134,7 @@ function neInit(){
   const p = document.getElementById('panel-newenemies');
   p.addEventListener('input', e => {
     const k = e.target.dataset.nf;
-    if(k && neUi.form){ neUi.form[k] = e.target.value; if(k === 'kind') neUi.form.who = e.target.value === 'raider' ? 'Iron' : ''; if(k !== 'num') neFormNumber(neUi.form); renderNewEnemies(); return; }
+    if(k && neUi.form){ neUi.form[k] = e.target.value; if(k === 'kind') neUi.form.who = e.target.value === 'raider' ? 'Iron' : ''; if(k !== 'num') neFormNumber(neUi.form); else if(/^[012]\d\d$/.test(e.target.value)) neUi.form.cls = e.target.value[0]; renderNewEnemies(); return; }
     if(e.target.id === 'neSearch'){ neUi.search = e.target.value; renderNewEnemies(); } });
   p.addEventListener('change', e => { if(e.target.hasAttribute('data-ne-level')){ neUi.level = Number(e.target.value); renderNewEnemies(); } });
   p.addEventListener('click', e => {
