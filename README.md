@@ -172,8 +172,11 @@ Sul PC dove lavori con l'Editor Unreal: nell'app clic su **"Agente: non connesso
 - **Controlli**: segnala valori fuori elenco, chiavi mancanti e righe orfane (sola lettura).
 - Gli indirizzi dei fogli Google sono già nell'app (`scripts/sheets_defaults.json`): "Scarica dal foglio" funziona anche sul NAS.
 
+## Novità v0.2.19 (2026-12-29)
+- **New Enemies**: si vede solo l'ID, senza i nomi degli asset di Unreal; aggiunti Fleece (`RD_Gold_010`) e Raider Alterizzato (`RD_GeneralEnemy_020`).
+
 ## Novità v0.2.18 (2026-12-29)
-- **New Enemies**: Nome visibile modificabile; ID `RD_<Fazione>_<numero>`, `CR_<Specie>_<numero>` o `RD_<Nome>`, da cui derivano Blueprint (`BP_`) e Data Asset (`DA_`). Se la fazione è nell'ID resta fissa: per cambiarla si duplica il nemico. "Dove si trova" elenca quest e wave del vecchio nemico da sostituire.
+- **New Enemies**: Nome visibile modificabile; ID `RD_<Fazione>_<numero>`, `CR_<Specie>_<numero>` o `RD_<Nome>`. Se la fazione è nell'ID resta fissa: per cambiarla si duplica il nemico. "Dove si trova" elenca quest e wave del vecchio nemico da sostituire.
 
 ## Novità v0.2.17 (2026-12-29)
 - **DATABASE › New Enemies**: i nuovi nemici semplificati con i loro 16 parametri modificabili, "+ Nuovo nemico" e "Duplica", grafici della minaccia a Facile, Normale e Difficile. Le modifiche restano nell'app, non vanno ancora a Unreal.

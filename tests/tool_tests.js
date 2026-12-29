@@ -1341,6 +1341,8 @@ test('T56 nuovi nemici: seme, formule dei grafici, limiti, copia, eliminazione, 
   assert.deepEqual([neStats(e, 0).ehp, neStats(e, 2).ehp, neStats(e, 2).dps], [4000, 26500, 1050], 'la difficoltà cambia solo vita e scudo');
   assert.equal(neStats({ ...e, RocketsPerLaunch: 3, RocketDamage: 1000 }).dps, 1350);
   assert.equal(r.json.fields.length, 17);
+  assert.deepEqual(r.json.items.map(x => [x.id, x.Name, x.replaces]).sort(), [['RD_GeneralEnemy_020', 'Raider Alterizzato', 'EN-PossessedRaider'], ['RD_Gold_010', 'Fleece', 'EN-Jewella'], ['RD_Iron_020', 'Ogun', 'EN-BrotherPickaxe']]);
+  assert.ok(!/['">](BP|DA)_/.test(fs.readFileSync(path.join(ROOT, 'new_enemies.js'), 'utf8')), 'in pagina solo l\'ID');
   assert.ok(r.json.items.every(x => check(x) === ''));
   const olds = new Set(require('../data/enemies.json').enemies.map(x => x.id));
   assert.ok(require('../data/new_enemies.json').enemies.every(x => !x.replaces || olds.has(x.replaces)), 'il vecchio nemico esiste');
@@ -1349,14 +1351,14 @@ test('T56 nuovi nemici: seme, formule dei grafici, limiti, copia, eliminazione, 
   r = await put({ Shield: 6000, CombatStyle: 'Ranged' });
   assert.equal(r.json.items.find(x => x.id === e.id).Shield, 6000);
   assert.equal(r.json.originals[e.id].Shield, 5000);
-  assert.equal((await api('POST', B, { id: 'RD_Gold_010', from: e.id }, AUTH)).json.items.find(x => x.id === 'RD_Gold_010').Faction, 'FACTION_GOLD', 'la fazione segue il nome');
-  assert.equal((await api('PUT', B + '/RD_Gold_010', { fields: { Faction: 'FACTION_IRON' } }, AUTH)).status, 400, 'fazione bloccata');
-  assert.equal((await api('POST', B, { id: 'RD_Gold_010' }, AUTH)).status, 409);
+  assert.equal((await api('POST', B, { id: 'RD_Gold_050', from: e.id }, AUTH)).json.items.find(x => x.id === 'RD_Gold_050').Faction, 'FACTION_GOLD', 'la fazione segue il nome');
+  assert.equal((await api('PUT', B + '/RD_Gold_050', { fields: { Faction: 'FACTION_IRON' } }, AUTH)).status, 400, 'fazione bloccata');
+  assert.equal((await api('POST', B, { id: 'RD_Gold_050' }, AUTH)).status, 409);
   assert.equal((await api('POST', B, { id: 'a b' }, AUTH)).status, 400);
   assert.equal((await api('POST', B, { id: 'RD_Jammer' }, AUTH)).status, 200);
   assert.equal((await api('PUT', B + '/RD_Jammer', { fields: { Faction: 'FACTION_EMPIRE' } }, AUTH)).status, 200, 'unico: fazione modificabile');
   assert.equal((await api('DELETE', U, null, AUTH)).status, 400, 'quelli letti da Unreal non si eliminano');
-  for (const id of ['RD_Gold_010', 'RD_Jammer']) assert.equal((await api('DELETE', B + '/' + id, null, AUTH)).status, 200);
+  for (const id of ['RD_Gold_050', 'RD_Jammer']) assert.equal((await api('DELETE', B + '/' + id, null, AUTH)).status, 200);
   assert.ok((await api('GET', '/api/history?q=RD_Iron_020', null, AUTH)).json.items.some(h => h.field === 'Shield'));
   assert.deepEqual((await api('POST', U + '/revert', null, AUTH)).json.items.find(x => x.id === e.id), r.json.originals[e.id]);
   // fonte aggiornata: valori nuovi, ma resta il campo cambiato nell'app

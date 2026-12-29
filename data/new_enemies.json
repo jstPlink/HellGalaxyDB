@@ -3,6 +3,12 @@
   "enemies": [
     { "id": "RD_Iron_020", "previous": ["BrotherPickaxe"], "Name": "Ogun", "replaces": "EN-BrotherPickaxe", "Integrity": 5500, "Shield": 5000, "ShieldRechargeDelay": 25, "ShieldRechargeRate": 0.1, "Faction": "FACTION_IRON",
       "MainWeapon": "GatlingIron", "MinDamage": 245, "MaxDamage": 455, "ShotsPerSecond": 4, "Accuracy": 0.75,
-      "RocketsPerLaunch": 0, "RocketDamage": 0, "RocketInterval": 10, "MaxSpeed": 1836, "TurnRate": 61.2, "CombatStyle": "Aggressive" }
+      "RocketsPerLaunch": 0, "RocketDamage": 0, "RocketInterval": 10, "MaxSpeed": 1836, "TurnRate": 61.2, "CombatStyle": "Aggressive" },
+    { "id": "RD_Gold_010", "Name": "Fleece", "replaces": "EN-Jewella", "Integrity": 550, "Shield": 0, "ShieldRechargeDelay": 20, "ShieldRechargeRate": 0.1, "Faction": "FACTION_GOLD",
+      "MainWeapon": "Laser", "MinDamage": 175, "MaxDamage": 420, "ShotsPerSecond": 4, "Accuracy": 0.7,
+      "RocketsPerLaunch": 0, "RocketDamage": 0, "RocketInterval": 10, "MaxSpeed": 1904, "TurnRate": 91.8, "CombatStyle": "HitAndRun" },
+    { "id": "RD_GeneralEnemy_020", "Name": "Raider Alterizzato", "replaces": "EN-PossessedRaider", "Integrity": 3000, "Shield": 0, "ShieldRechargeDelay": 22, "ShieldRechargeRate": 0.25, "Faction": "FACTION_GENERALENEMY",
+      "MainWeapon": "GatlingIron", "MinDamage": 70, "MaxDamage": 140, "ShotsPerSecond": 3, "Accuracy": 0.7,
+      "RocketsPerLaunch": 0, "RocketDamage": 0, "RocketInterval": 10, "MaxSpeed": 2040, "TurnRate": 61.2, "CombatStyle": "Aggressive" }
   ]
 }
