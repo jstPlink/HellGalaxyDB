@@ -67,7 +67,7 @@ if (!fs.existsSync(DB_PATH)) {
   console.error('Esegui prima: node scripts/migrate_to_db.js');
   process.exit(1);
 }
-const db = new DatabaseSync(DB_PATH);
+const db = new DatabaseSync(DB_PATH, { timeout: 5000 }); // se un altro processo sta scrivendo aspetta, invece di fermarsi
 
 function tableExists(name) {
   return !!db.prepare(`SELECT name FROM sqlite_master WHERE type='table' AND name=?`).get(name);

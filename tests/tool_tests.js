@@ -838,8 +838,8 @@ test('T35 controlli di qualità: segnalano valori fuori elenco e righe orfane (s
 
 test('T36 media: caricamento dall\'agente (token), anteprima della mesh da OBJ, FBX a richiesta, contatore dello spazio', async () => {
   const P4 = 18942, B4 = `http://127.0.0.1:${P4}`;
-  fs.copyFileSync(path.join(tmp, 'test.db'), path.join(tmp, 'media.db'));
-  const srv = spawn(process.execPath, [path.join(ROOT, 'server.js')], { env: { ...process.env, HG_DB_PATH: path.join(tmp, 'media.db'), HG_PORT: String(P4), HG_AGENT_TOKEN: 'tok-media' }, stdio: 'ignore' });
+  fs.mkdirSync(path.join(tmp, 't36')); fs.copyFileSync(path.join(tmp, 'test.db'), path.join(tmp, 't36', 'media.db')); // cartella propria: alla fine cancella i suoi media, non quelli del server principale
+  const srv = spawn(process.execPath, [path.join(ROOT, 'server.js')], { env: { ...process.env, HG_DB_PATH: path.join(tmp, 't36', 'media.db'), HG_PORT: String(P4), HG_AGENT_TOKEN: 'tok-media' }, stdio: 'ignore' });
   const up = (kind, name, body, tok = 'tok-media') => fetch(`${B4}/api/media/upload?kind=${kind}&name=${name}`, { method: 'POST', headers: { Authorization: 'Bearer ' + tok }, body });
   try {
     for (let i = 0; i < 50; i++) { try { if ((await fetch(B4 + '/api/health')).ok) break; } catch (e) { /* non ancora su */ } await new Promise(r => setTimeout(r, 100)); }
@@ -860,7 +860,7 @@ test('T36 media: caricamento dall\'agente (token), anteprima della mesh da OBJ, 
     const st = await (await fetch(B4 + '/api/storage')).json();
     assert.ok(st.total > 0 && st.items.find(i => i.id === 'meshes').bytes === 5000 && st.counts.meshes === 1);
     assert.equal((await fetch(B4 + '/api/media/sync', { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: '{}' })).status, 503, 'senza agente errore chiaro');
-  } finally { srv.kill(); fs.rmSync(path.join(path.dirname(path.join(tmp, 'media.db')), 'media'), { recursive: true, force: true }); }
+  } finally { srv.kill(); fs.rmSync(path.join(path.dirname(path.join(tmp, 't36', 'media.db')), 'media'), { recursive: true, force: true }); }
 });
 
 test('T37 replica automatica verso il server: solo le righe cambiate (dati e media), invii successivi a 0, orari in ora italiana', async () => {
@@ -1329,26 +1329,35 @@ test('T54 Outpost Conquest: catene, ruoli, controlli, esportazione, ripristino',
 });
 
 test('T56 nuovi nemici: seme, formule dei grafici, limiti, copia, eliminazione, ripristino, nuova migrazione', async () => {
-  const B = '/api/new-enemies', U = B + '/BrotherPickaxe', { neStats } = require('../new_enemies.js'), { migrate, check } = require('../scripts/new_enemies.js');
+  const B = '/api/new-enemies', U = B + '/RD_Iron_020', { neStats, neNextNumber } = require('../new_enemies.js'), { migrate, check, nameFaction, nameProblem } = require('../scripts/new_enemies.js');
   let r = await api('GET', B, null, AUTH);
-  const e = r.json.items.find(x => x.id === 'BrotherPickaxe');
-  assert.deepEqual(neStats(e), { ehp: 10500, dps: 1500, threatIndex: 3969 });
-  assert.deepEqual([neStats(e, 0).ehp, neStats(e, 2).ehp, neStats(e, 2).dps], [4000, 26500, 1500], 'la difficoltà cambia solo vita e scudo');
-  assert.equal(neStats({ ...e, RocketsPerLaunch: 3, RocketDamage: 1000 }).dps, 1800);
-  assert.equal(r.json.fields.length, 16);
+  const e = r.json.items.find(x => x.id === 'RD_Iron_020');
+  assert.equal(neNextNumber(['RD_Iron_010', 'RD_Iron_025', 'RD_Gold_090'], 'RD_Iron'), '030');
+  assert.equal(neNextNumber([], 'CR_Zanion'), '010');
+  assert.deepEqual(['RD_Iron_010', 'RD_Batiki_010', 'RD_Jammer', 'CR_Ghost_010', 'RD_constructor_010'].map(nameFaction), ['FACTION_IRON', 'FACTION_PIRATES', '', '', '']);
+  for (const n of ['RD_Iron_010', 'CR_Zanion_010', 'RD_Jammer', 'RD_Batiki_010', 'RD_MaaLaxmi_020']) assert.equal(nameProblem(n), '', n);
+  for (const n of ['RD_Pirates_010', 'RD_Pirates', 'RD_Iron', 'RD_iron_010', 'RD_Boh_010', 'RD_Iron_10', 'RD_Iron_000', 'BP_RD_Iron_010', 'Prova']) assert.ok(nameProblem(n), n);
+  assert.deepEqual(neStats(e), { ehp: 10500, dps: 1050, threatIndex: 3320 });
+  assert.deepEqual([neStats(e, 0).ehp, neStats(e, 2).ehp, neStats(e, 2).dps], [4000, 26500, 1050], 'la difficoltà cambia solo vita e scudo');
+  assert.equal(neStats({ ...e, RocketsPerLaunch: 3, RocketDamage: 1000 }).dps, 1350);
+  assert.equal(r.json.fields.length, 17);
   assert.ok(r.json.items.every(x => check(x) === ''));
+  const olds = new Set(require('../data/enemies.json').enemies.map(x => x.id));
+  assert.ok(require('../data/new_enemies.json').enemies.every(x => !x.replaces || olds.has(x.replaces)), 'il vecchio nemico esiste');
   const put = fields => api('PUT', U, { fields }, AUTH);
-  for (const bad of [{ Integrity: 0 }, { Accuracy: 1.1 }, { RocketsPerLaunch: 1.5 }, { MinDamage: 700 }, { Shield: '5' }, { Faction: 'IRON' }, { CombatStyle: 'Boh' }, { id: 'x' }, {}]) assert.equal((await put(bad)).status, 400, JSON.stringify(bad));
+  for (const bad of [{ Integrity: 0 }, { Accuracy: 1.1 }, { RocketsPerLaunch: 1.5 }, { MinDamage: 700 }, { Shield: '5' }, { Faction: 'FACTION_GOLD' }, { Name: 5 }, { CombatStyle: 'Boh' }, { id: 'x' }, {}]) assert.equal((await put(bad)).status, 400, JSON.stringify(bad));
   r = await put({ Shield: 6000, CombatStyle: 'Ranged' });
   assert.equal(r.json.items.find(x => x.id === e.id).Shield, 6000);
   assert.equal(r.json.originals[e.id].Shield, 5000);
-  assert.equal((await api('POST', B, { id: 'Prova_1', from: e.id }, AUTH)).json.items.find(x => x.id === 'Prova_1').Shield, 6000);
-  assert.equal((await api('POST', B, { id: 'prova_1' }, AUTH)).status, 409);
+  assert.equal((await api('POST', B, { id: 'RD_Gold_010', from: e.id }, AUTH)).json.items.find(x => x.id === 'RD_Gold_010').Faction, 'FACTION_GOLD', 'la fazione segue il nome');
+  assert.equal((await api('PUT', B + '/RD_Gold_010', { fields: { Faction: 'FACTION_IRON' } }, AUTH)).status, 400, 'fazione bloccata');
+  assert.equal((await api('POST', B, { id: 'RD_Gold_010' }, AUTH)).status, 409);
   assert.equal((await api('POST', B, { id: 'a b' }, AUTH)).status, 400);
-  assert.equal((await api('POST', B, { id: 'Nuovo' }, AUTH)).status, 200);
+  assert.equal((await api('POST', B, { id: 'RD_Jammer' }, AUTH)).status, 200);
+  assert.equal((await api('PUT', B + '/RD_Jammer', { fields: { Faction: 'FACTION_EMPIRE' } }, AUTH)).status, 200, 'unico: fazione modificabile');
   assert.equal((await api('DELETE', U, null, AUTH)).status, 400, 'quelli letti da Unreal non si eliminano');
-  for (const id of ['Prova_1', 'Nuovo']) assert.equal((await api('DELETE', B + '/' + id, null, AUTH)).status, 200);
-  assert.ok((await api('GET', '/api/history?q=BrotherPickaxe', null, AUTH)).json.items.some(h => h.field === 'Shield'));
+  for (const id of ['RD_Gold_010', 'RD_Jammer']) assert.equal((await api('DELETE', B + '/' + id, null, AUTH)).status, 200);
+  assert.ok((await api('GET', '/api/history?q=RD_Iron_020', null, AUTH)).json.items.some(h => h.field === 'Shield'));
   assert.deepEqual((await api('POST', U + '/revert', null, AUTH)).json.items.find(x => x.id === e.id), r.json.originals[e.id]);
   // fonte aggiornata: valori nuovi, ma resta il campo cambiato nell'app
   const { DatabaseSync } = require('node:sqlite'), db = new DatabaseSync(':memory:'), f = path.join(tmp, 'ne.json');
@@ -1357,5 +1366,12 @@ test('T56 nuovi nemici: seme, formule dei grafici, limiti, copia, eliminazione, 
   db.prepare('UPDATE new_enemies SET current_json = ?').run(JSON.stringify({ ...src, Shield: 7000 }));
   write({ ...src, Shield: 4000, Integrity: 9000 }); migrate(db, f);
   assert.deepEqual([cur().Shield, cur().Integrity], [7000, 9000]);
+  // rinomina alla fonte: stessa riga, modifiche conservate, fazione del nome
+  write({ ...src, id: 'RD_Iron_010', previous: ['Altro', e.id] }); migrate(db, f);
+  assert.deepEqual([db.prepare('SELECT count(*) n FROM new_enemies').get().n, cur().id, cur().Shield, 'previous' in cur()], [1, 'RD_Iron_010', 7000, false]);
+  // riga della v0.2.17 senza Nome: il vecchio id diventa il nome visibile, le modifiche restano
+  const { Name, ...v17 } = { ...src, id: 'BrotherPickaxe' };
+  db.prepare('UPDATE new_enemies SET id = ?, current_json = ?, original_json = ?').run('BrotherPickaxe', JSON.stringify({ ...v17, Shield: 7000 }), JSON.stringify(v17)); migrate(db);
+  assert.deepEqual([cur().id, cur().Name, cur().Shield, check(cur())], ['RD_Iron_020', 'Ogun', 7000, '']);
   db.close();
 });

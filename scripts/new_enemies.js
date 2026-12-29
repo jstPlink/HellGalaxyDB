@@ -1,8 +1,10 @@
 // Nuovi nemici semplificati (scheda DATABASE › New Enemies): una riga per Data Asset UHsShipEnemyData, senza tier.
-// Tabella con lo stesso schema dei nemici (id, current_json, original_json, updated_at); id = nome della nave, asset = DA_EN_<id>.
+// Tabella con lo stesso schema dei nemici (id, current_json, original_json, updated_at); id = nome senza prefisso: BP_<id> è il Blueprint, DA_<id> il Data Asset.
+// Nomi: RD_<Fazione>_<numero> per i raider (fazione bloccata su quella del nome), CR_<Specie>_<numero> per le creature,
+// numeri a tre cifre a scaglioni di 10 (010 = il più debole); RD_<Nome> o CR_<Nome> per gli unici.
 // Riempita da data/new_enemies.json a ogni avvio: le righe nuove si aggiungono, quelle cambiate alla fonte si aggiornano
 // conservando i campi modificati nell'app.
-//   GET    /api/new-enemies                {items, originals, seeded, fields}
+//   GET    /api/new-enemies                {items, originals, seeded, fields, factions}
 //   POST   /api/new-enemies                {id, from?}   nuovo nemico (valori predefiniti, o copiati da un altro)
 //   PUT    /api/new-enemies/:id            {fields}
 //   POST   /api/new-enemies/:id/revert
@@ -16,13 +18,18 @@ const path = require('path');
 const JSON_PATH = path.join(__dirname, '..', 'data', 'new_enemies.json');
 const NAME_RE = /^[A-Za-z0-9_]{1,80}$/;
 const FACTIONS = ['NONE', 'GOLD', 'IRON', 'PIRATES', 'EMPIRE', 'LEXON', 'GHOST', 'GOLDTRAITOR', 'IRONTRAITOR', 'MAA_LAXMI', 'EMPIRETRAINING', 'GENERALALLY', 'GENERALENEMY', 'AGGRESSIVECREATURE', 'TITANAGGRESSIVE'].map(f => 'FACTION_' + f);
+// Fazione come si scrive nel nome -> valore del C++ (HS_Factions). Batiki e pirati sono la stessa fazione: si usa solo il nome Batiki.
+const NAME_FACTIONS = { Gold: 'GOLD', Iron: 'IRON', Batiki: 'PIRATES', Empire: 'EMPIRE', Lexon: 'LEXON', Ghost: 'GHOST', GoldTraitor: 'GOLDTRAITOR', IronTraitor: 'IRONTRAITOR', MaaLaxmi: 'MAA_LAXMI',
+  EmpireTraining: 'EMPIRETRAINING', GeneralAlly: 'GENERALALLY', GeneralEnemy: 'GENERALENEMY', AggressiveCreature: 'AGGRESSIVECREATURE', TitanAggressive: 'TITANAGGRESSIVE' };
+for (const k of Object.keys(NAME_FACTIONS)) NAME_FACTIONS[k] = 'FACTION_' + NAME_FACTIONS[k];
 // Nomi, limiti e scelte come nel C++: la pagina disegna le colonne da questo elenco. "def" = valore di un nemico nuovo.
 const FIELDS = [
+  { key: 'Name', label: 'Nome', group: 'Identità', text: true, max: 80, def: '' }, // nome visibile dell'identity, da tradurre
+  { key: 'Faction', label: 'Fazione', group: 'Identità', options: FACTIONS, def: 'FACTION_NONE' },
   { key: 'Integrity', label: 'Integrità', group: 'Vita', min: 1, def: 1000 },
   { key: 'Shield', label: 'Scudo', group: 'Vita', min: 0, def: 0 },
   { key: 'ShieldRechargeDelay', label: 'Attesa ricarica (s)', group: 'Vita', min: 0, def: 25 },
   { key: 'ShieldRechargeRate', label: 'Ricarica al secondo', group: 'Vita', min: 0, max: 1, pct: true, def: 0.1 },
-  { key: 'Faction', label: 'Fazione', group: 'Identità', options: FACTIONS, def: 'FACTION_NONE' },
   { key: 'MainWeapon', label: 'Arma', group: 'Arma principale', options: ['GatlingIron', 'GatlingGold', 'Laser', 'Rocket'], def: 'GatlingIron' },
   { key: 'MinDamage', label: 'Danno minimo', group: 'Arma principale', min: 0, def: 0 },
   { key: 'MaxDamage', label: 'Danno massimo', group: 'Arma principale', min: 0, def: 0 },
@@ -36,7 +43,23 @@ const FIELDS = [
   { key: 'CombatStyle', label: 'Stile di combattimento', group: 'Movimento', options: ['Aggressive', 'HitAndRun', 'Ranged'], def: 'Aggressive' },
 ];
 
+// Fazione scritta nel nome di un raider, o '' (unici e creature: la fazione resta modificabile).
+function nameFaction(id) { const m = String(id).match(/^RD_([A-Za-z]+)_\d{3}$/); return (m && Object.hasOwn(NAME_FACTIONS, m[1]) && NAME_FACTIONS[m[1]]) || ''; }
+// Regola dei nomi per i nemici creati nell'app: '' se va bene.
+function nameProblem(id) {
+  const m = String(id).match(/^(RD|CR)_([A-Za-z]+)(?:_(\d{3}))?$/);
+  if (!m) return 'nome non valido: RD_Fazione_010, CR_Specie_010 oppure RD_Nome per gli unici';
+  if (m[3] === '000') return 'il numero parte da 001';
+  const known = Object.keys(NAME_FACTIONS).find(k => k.toLowerCase() === m[2].toLowerCase());
+  if (m[1] === 'CR') return '';
+  if (/^pirates?$/i.test(m[2])) return 'per i pirati scrivi Batiki';
+  if (m[3] && !known) return 'fazione non riconosciuta nel nome: ' + m[2];
+  if (known && known !== m[2]) return 'scrivi la fazione così: ' + known;
+  return known && !m[3] ? 'dopo la fazione serve un numero a tre cifre' : '';
+}
+
 function problem(f, v) {
+  if (f.text) return typeof v === 'string' && v.length <= f.max ? '' : `${f.label}: testo di al massimo ${f.max} caratteri`;
   if (f.options) return f.options.includes(v) ? '' : `${f.label}: valore non in elenco`;
   if (typeof v !== 'number' || !Number.isFinite(v)) return `${f.label}: serve un numero`;
   if (f.int && !Number.isInteger(v)) return `${f.label}: serve un numero intero`;
@@ -48,24 +71,42 @@ function problem(f, v) {
 function check(e) {
   if (!NAME_RE.test(e.id || '')) return 'nome non valido: solo lettere, numeri e _';
   for (const f of FIELDS) { const p = problem(f, e[f.key]); if (p) return p; }
+  const nf = nameFaction(e.id);
+  if (nf && e.Faction !== nf) return 'la fazione è nel nome: per cambiarla duplica il nemico con un nome nuovo';
   return e.MinDamage > e.MaxDamage ? 'il danno minimo supera il massimo' : '';
 }
 
 function migrate(db, jsonPath = JSON_PATH) {
   db.exec('CREATE TABLE IF NOT EXISTS new_enemies (id TEXT PRIMARY KEY, current_json TEXT NOT NULL, original_json TEXT NOT NULL, updated_at TEXT NOT NULL)');
   const rows = JSON.parse(fs.readFileSync(jsonPath, 'utf8')).enemies, now = new Date().toISOString();
-  const get = db.prepare('SELECT * FROM new_enemies WHERE id = ?');
-  for (const r of rows) {
-    const err = check(r); if (err) throw new Error(`data/new_enemies.json, ${r.id}: ${err}`);
-    const json = JSON.stringify(r), old = get.get(r.id);
-    if (!old) { db.prepare('INSERT INTO new_enemies (id, current_json, original_json, updated_at) VALUES (?, ?, ?, ?)').run(r.id, json, json, now); continue; }
-    if (old.original_json === json) continue;
-    const cur = JSON.parse(old.current_json), orig = JSON.parse(old.original_json);
-    let next = { ...r };
-    for (const f of FIELDS) if (cur[f.key] !== orig[f.key]) next[f.key] = cur[f.key];
-    if (check(next)) next = r; // modifiche non più compatibili con i nuovi valori
-    db.prepare('UPDATE new_enemies SET current_json = ?, original_json = ? WHERE id = ?').run(JSON.stringify(next), json, r.id);
-  }
+  db.exec('BEGIN IMMEDIATE');
+  try {
+    const get = db.prepare('SELECT * FROM new_enemies WHERE id = ?');
+    // righe create prima del campo Nome: il vecchio id diventa il nome visibile
+    for (const r of db.prepare('SELECT * FROM new_enemies').all()) {
+      const fill = j => { const o = JSON.parse(j); return JSON.stringify(o.Name === undefined ? { ...o, Name: o.id } : o); };
+      if (JSON.parse(r.original_json).Name === undefined) db.prepare('UPDATE new_enemies SET current_json = ?, original_json = ? WHERE id = ?').run(fill(r.current_json), fill(r.original_json), r.id);
+    }
+    // "previous" = vecchio id (o elenco di vecchi id) di un nemico rinominato: la riga cambia nome e conserva le modifiche fatte nell'app
+    for (const { previous, ...r } of rows) {
+      const err = check(r); if (err) throw new Error(`data/new_enemies.json, ${r.id}: ${err}`);
+      const json = JSON.stringify(r), had = get.get(r.id) ? null : [].concat(previous || []).map(p => get.get(p)).find(Boolean);
+      if (had) {
+        const ren = j => JSON.stringify({ ...JSON.parse(j), id: r.id });
+        db.prepare('UPDATE new_enemies SET id = ?, current_json = ?, original_json = ? WHERE id = ?').run(r.id, ren(had.current_json), ren(had.original_json), had.id);
+      }
+      const old = get.get(r.id);
+      if (!old) { db.prepare('INSERT INTO new_enemies (id, current_json, original_json, updated_at) VALUES (?, ?, ?, ?)').run(r.id, json, json, now); continue; }
+      if (old.original_json === json) continue;
+      const cur = JSON.parse(old.current_json), orig = JSON.parse(old.original_json);
+      let next = { ...r };
+      for (const f of FIELDS) if (cur[f.key] !== orig[f.key]) next[f.key] = cur[f.key];
+      if (nameFaction(r.id)) next.Faction = r.Faction;
+      if (check(next)) next = r; // modifiche non più compatibili con i nuovi valori
+      db.prepare('UPDATE new_enemies SET current_json = ?, original_json = ? WHERE id = ?').run(JSON.stringify(next), json, r.id);
+    }
+    db.exec('COMMIT');
+  } catch (e) { db.exec('ROLLBACK'); throw e; }
   return new Set(rows.map(r => r.id));
 }
 
@@ -76,7 +117,7 @@ function create({ db, sendJson, readJsonBody }) {
   function payload() {
     const items = [], originals = {};
     for (const r of db.prepare('SELECT * FROM new_enemies ORDER BY id').all()) { items.push(JSON.parse(r.current_json)); originals[r.id] = JSON.parse(r.original_json); }
-    return { items, originals, seeded: [...seeded], fields: FIELDS };
+    return { items, originals, seeded: [...seeded], fields: FIELDS, factions: NAME_FACTIONS };
   }
   const fail = (res, status, error) => { sendJson(res, status, { error }); return true; };
   const done = res => { sendJson(res, 200, payload()); return true; };
@@ -87,12 +128,15 @@ function create({ db, sendJson, readJsonBody }) {
     if (urlPath === base && req.method === 'GET') return done(res);
     if (urlPath === base && req.method === 'POST') {
       const b = await readJsonBody(req), id = String(b.id || '').trim();
-      if (!NAME_RE.test(id)) return fail(res, 400, 'nome non valido: solo lettere, numeri e _');
+      const bad = nameProblem(id); if (bad) return fail(res, 400, bad);
       if (db.prepare('SELECT 1 FROM new_enemies WHERE id = ? COLLATE NOCASE').get(id)) return fail(res, 409, 'questo nemico esiste già');
       const src = b.from ? get(String(b.from)) : null;
       if (b.from && !src) return fail(res, 404, 'nemico da copiare non trovato');
       const from = src ? JSON.parse(src.current_json) : {}, e = { id };
       for (const f of FIELDS) e[f.key] = src ? from[f.key] : f.def;
+      e.Name = /^(RD|CR)_[A-Za-z]+$/.test(id) ? id.slice(3) : ''; // unici: nome proprio; gli altri si scrivono nella tabella
+      if (nameFaction(id)) e.Faction = nameFaction(id);
+      else if (!src && id.startsWith('CR_')) e.Faction = 'FACTION_AGGRESSIVECREATURE';
       const json = JSON.stringify(e);
       db.prepare('INSERT INTO new_enemies (id, current_json, original_json, updated_at) VALUES (?, ?, ?, ?)').run(id, json, json, now());
       return done(res);
@@ -120,4 +164,4 @@ function create({ db, sendJson, readJsonBody }) {
   };
 }
 
-module.exports = { create, migrate, check, FIELDS, JSON_PATH };
+module.exports = { create, migrate, check, nameFaction, nameProblem, FIELDS, JSON_PATH };
