@@ -172,6 +172,9 @@ Sul PC dove lavori con l'Editor Unreal: nell'app clic su **"Agente: non connesso
 - **Controlli**: segnala valori fuori elenco, chiavi mancanti e righe orfane (sola lettura).
 - Gli indirizzi dei fogli Google sono già nell'app (`scripts/sheets_defaults.json`): "Scarica dal foglio" funziona anche sul NAS.
 
+## Novità v0.2.23 (2026-12-29)
+- **Modifica delle celle**: il campo si apre sopra la cella, quindi righe e colonne non si spostano più. Dopo il salvataggio la tabella resta dove l'avevi fatta scorrere.
+
 ## Novità v0.2.22 (2026-12-29)
 - **New Enemies**: colonne più strette, con le intestazioni scritte una parola per riga.
 

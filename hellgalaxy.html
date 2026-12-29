@@ -322,7 +322,6 @@
 
   td.editable-cell{ cursor:text; }
   td.editable-cell:hover{ box-shadow: inset 0 0 0 1px var(--accent-dim); border-radius:4px; }
-  td.editable-cell.editing{ padding:5px 8px; }
   .cell-input{
     width:100%; max-width:100%; box-sizing:border-box; background: var(--surface); border:1px solid var(--accent-dim);
     color: var(--text); border-radius:5px; padding:4px 6px; font-size:13px; font-family:inherit; outline:none;
@@ -584,12 +583,17 @@
   html[data-theme="sheets"] .tab{ background:#fff; border:1px solid #9aa0a6; border-radius:6px; color:#3c4043; }
   html[data-theme="sheets"] .tab:hover{ background:#f1f3f4; border-color:#5f6368; }
   html[data-theme="sheets"] .tab.active{ background:#e6f4ea; color:#137333; border:2px solid #188038; }
+  /* modifica di una cella: il campo sta sopra, il vecchio contenuto tiene lo spazio */
+  :where(td:has(> .cell-keep)){ position:relative; }
+  .cell-keep{ display:contents; visibility:hidden; } .cell-keep *{ visibility:hidden !important; }
+  .cell-input.cell-over{ position:absolute; left:0; top:0; width:100%; min-width:64px; max-width:none; height:100%; margin:0; padding:0 5px !important; background:var(--surface) !important; outline:2px solid var(--accent); outline-offset:-2px; z-index:3; appearance:textfield; }
+  select.cell-input.cell-over{ appearance:auto; min-width:120px; }
+  .cell-over::-webkit-inner-spin-button{ appearance:none; margin:0; }
   /* New Enemies: colonne strette quanto il valore, intestazioni con una parola per riga */
   .ne-table thead th{ padding-left:5px !important; padding-right:5px !important; line-height:1.25; vertical-align:bottom; white-space:nowrap; letter-spacing:.02em; }
   .ne-table tbody td{ padding-left:5px !important; padding-right:5px !important; }
   .ne-table .ne-where{ min-width:150px; }
   td.editing{ outline:2px solid var(--accent); outline-offset:-2px; box-shadow:none !important; }
-  td.editable-cell.editing{ padding:3px 8px; }
   .cell-input{ border:none !important; background:transparent !important; box-shadow:none !important; border-radius:0 !important; padding:2px 0 !important; }
   #agentPill{ cursor:pointer; }
   #agentPill:hover{ border-color: var(--accent); }
@@ -1938,11 +1942,6 @@ function startCellEdit(td){
   if(!row) return;
   const currentVal = row[key];
   const originalHtml = td.innerHTML;
-  // Blocca la larghezza della cella prima di sostituirne il contenuto: senza,
-  // un <select> con opzioni lunghe (es. Rarità) costringerebbe il browser ad
-  // allargare l'intera colonna per farcelo stare.
-  const lockedWidth = td.getBoundingClientRect().width;
-  td.style.width = lockedWidth + 'px';
   td.classList.add('editing');
 
   let inputHtml;
@@ -1955,7 +1954,7 @@ function startCellEdit(td){
   } else {
     inputHtml = `<input class="cell-input" type="text" value="${escapeHtml(currentVal ?? '')}">`;
   }
-  td.innerHTML = inputHtml;
+  cellOverlay(td, inputHtml);
   const inputEl = td.querySelector('.cell-input');
   inputEl.focus();
   if(inputEl.select) inputEl.select();
@@ -2809,10 +2808,9 @@ function startIdentityCellEdit(td){
   const cur = String(row[key] ?? ''), html = td.innerHTML;
   const opts = type === 'usage' ? IDENTITY_USAGE.map(u => [u.id, u.one])
     : Array.from(new Set(IDENTITIES.map(e => String(e[key] ?? '')))).sort().map(v => [v, v || '—']);
-  td.style.width = td.getBoundingClientRect().width + 'px';
   td.classList.add('editing');
-  td.innerHTML = type === 'text' ? `<input class="cell-input" type="text" value="${escapeHtml(cur)}">`
-    : `<select class="cell-input">${opts.map(([v,l]) => `<option value="${escapeHtml(v)}" ${v===cur?'selected':''}>${escapeHtml(l)}</option>`).join('')}</select>`;
+  cellOverlay(td, type === 'text' ? `<input class="cell-input" type="text" value="${escapeHtml(cur)}">`
+    : `<select class="cell-input">${opts.map(([v,l]) => `<option value="${escapeHtml(v)}" ${v===cur?'selected':''}>${escapeHtml(l)}</option>`).join('')}</select>`);
   const inp = td.querySelector('.cell-input');
   inp.focus();
   inp.addEventListener('click', e => e.stopPropagation());
@@ -3027,8 +3025,6 @@ function startEnemyCellEdit(td, enemyId, key, type){
   if(!enemy) return;
   const currentVal = enemy[key];
   const originalHtml = td.innerHTML;
-  const lockedWidth = td.getBoundingClientRect().width;
-  td.style.width = lockedWidth + 'px';
   td.classList.add('editing');
 
   let inputHtml;
@@ -3039,7 +3035,7 @@ function startEnemyCellEdit(td, enemyId, key, type){
   } else {
     inputHtml = `<input class="cell-input" type="number" step="any" value="${Number(currentVal)||0}">`;
   }
-  td.innerHTML = inputHtml;
+  cellOverlay(td, inputHtml);
   const inputEl = td.querySelector('.cell-input');
   inputEl.focus();
   if(inputEl.select) inputEl.select();
@@ -3349,14 +3345,13 @@ function startEntityCellEdit(td, id, key){
   const efc = ENT_EFF[id] && ENT_EFF[id][key];
   const currentVal = efc ? efc.v : (ent[key] ?? '');
   const originalHtml = td.innerHTML;
-  td.style.width = td.getBoundingClientRect().width + 'px';
   td.classList.add('editing');
   if(key === 'EntityType' || key === 'BaseRarity'){
     const opts = key === 'EntityType' ? ENT_TYPES : RARITY_ORDER;
     const all = opts.includes(currentVal) || currentVal === '' ? opts : [currentVal, ...opts];
-    td.innerHTML = `<select class="cell-input">${all.map(o => `<option value="${escapeHtml(o)}" ${o===currentVal?'selected':''}>${escapeHtml(o)}</option>`).join('')}</select>`;
+    cellOverlay(td, `<select class="cell-input">${all.map(o => `<option value="${escapeHtml(o)}" ${o===currentVal?'selected':''}>${escapeHtml(o)}</option>`).join('')}</select>`);
   } else {
-    td.innerHTML = `<input class="cell-input" type="text" value="${escapeHtml(currentVal)}">`;
+    cellOverlay(td, `<input class="cell-input" type="text" value="${escapeHtml(currentVal)}">`);
   }
   const inputEl = td.querySelector('.cell-input');
   inputEl.focus();
@@ -3536,9 +3531,8 @@ function startModCellEdit(td, id, key){
   const m = MODS.find(x => x['(ID)'] === id); if(!m) return;
   const currentVal = modCellValue(m, key).v;
   const originalHtml = td.innerHTML;
-  td.style.width = td.getBoundingClientRect().width + 'px';
   td.classList.add('editing');
-  td.innerHTML = `<input class="cell-input" type="text" value="${escapeHtml(currentVal)}">`;
+  cellOverlay(td, `<input class="cell-input" type="text" value="${escapeHtml(currentVal)}">`);
   const inp = td.querySelector('.cell-input'); inp.focus(); inp.select();
   inp.addEventListener('click', e => e.stopPropagation()); inp.addEventListener('mousedown', e => e.stopPropagation());
   let done = false;
@@ -3965,10 +3959,7 @@ document.getElementById('dblsSearch').addEventListener('input', e => { dblsSearc
 document.addEventListener('click', e => {
   const c = e.target.closest && e.target.closest('.dbls-edit'); if(!c || c.querySelector('input')) return;
   const id = c.dataset.id, old = stationName(id), rowNo = stationRowNo(id);
-  // la cella tiene la larghezza che aveva: il campo non allarga la tabella
-  c.style.width = c.style.maxWidth = c.offsetWidth + 'px';
-  c.innerHTML = '<input type="text" class="cell-input" maxlength="500" style="width:100%;min-width:0;box-sizing:border-box">';
-  const inp = c.firstChild; inp.value = old; inp.focus(); inp.select();
+  const inp = cellOverlay(c, '<input type="text" class="cell-input" maxlength="500">'); inp.value = old; inp.focus(); inp.select();
   let done = false;
   const commit = async save => {
     if(done) return; done = true;
@@ -4065,8 +4056,7 @@ async function reloadAfterRowEdit(){ await Promise.all([loadModulesSheet(), load
 document.addEventListener('click', e => {
   const c = e.target.closest && e.target.closest('.dbc-edit'); if(!c || c.querySelector('input')) return;
   const id = c.dataset.id, old = (dbcRows().find(r => r.id === id) || {}).name || '';
-  c.style.width = c.style.maxWidth = c.offsetWidth + 'px'; // il campo non allarga la tabella
-  c.innerHTML = '<input type="text" class="cell-input" style="width:100%;min-width:0;box-sizing:border-box">'; const inp = c.firstChild; inp.value = old; inp.focus(); inp.select();
+  const inp = cellOverlay(c, '<input type="text" class="cell-input">'); inp.value = old; inp.focus(); inp.select();
   let done = false;
   const commit = async save => {
     if(done) return; done = true;
@@ -4089,7 +4079,7 @@ document.addEventListener('click', async e => {
     catch(err){ showToast('Impossibile rinominare: ' + err.message); }
     return;
   }
-  c.innerHTML = '<input type="text" class="cell-input" style="width:100%;min-width:160px">'; const inp = c.firstChild; inp.value = old; inp.focus(); inp.select();
+  const inp = cellOverlay(c, '<input type="text" class="cell-input" style="min-width:160px">'); inp.value = old; inp.focus(); inp.select();
   let done = false;
   const commit = async save => {
     if(done) return; done = true;
@@ -4359,8 +4349,8 @@ function makeTabView(tab, sectionId, title, sheetName, effCols){
     if(td.classList.contains('editing')) return;
     const r = V.rows.find(x => x['(ID)'] === id); if(!r) return;
     const cur = V.val(r, key).v, orig = td.innerHTML;
-    td.style.width = td.getBoundingClientRect().width + 'px'; td.classList.add('editing');
-    td.innerHTML = '<input class="cell-input" type="text" value="' + escapeHtml(cur) + '">';
+    td.classList.add('editing');
+    cellOverlay(td, '<input class="cell-input" type="text" value="' + escapeHtml(cur) + '">');
     const inp = td.querySelector('input'); inp.focus(); inp.select();
     inp.addEventListener('click', e => e.stopPropagation()); inp.addEventListener('mousedown', e => e.stopPropagation());
     let done = false;

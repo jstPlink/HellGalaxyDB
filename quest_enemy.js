@@ -299,7 +299,10 @@ function qeSortVal(q, k){ const i = QE_X.info.get(q.id); return k === 'conds' ? 
 function qeKeepFocus(root, html){
   // ridisegna senza far perdere il cursore a chi sta scrivendo nella ricerca
   const a = document.activeElement, id = a && root.contains(a) ? a.id : '', at = id && a.selectionStart;
+  const left = [...root.querySelectorAll('.table-scroll')].map(t => t.scrollLeft); // le tabelle larghe restano dove erano
+  root.style.minHeight = root.offsetHeight + 'px'; setTimeout(() => { root.style.minHeight = ''; }, 0); // i grafici si disegnano dopo: intanto la pagina non si accorcia e non salta
   root.innerHTML = html;
+  root.querySelectorAll('.table-scroll').forEach((t, i) => { if(left[i]) t.scrollLeft = left[i]; });
   if(id){ const n = document.getElementById(id); if(n){ n.focus(); try{ n.setSelectionRange(at, at); }catch(e){} } }
 }
 function renderQuests(){
@@ -629,8 +632,16 @@ function renderEnemyArch(){
     + (rows.map(a => { const u = users(a); return '<tr data-arch-row="' + escapeHtml(a.id) + '"><td class="nowrap"><strong>' + escapeHtml(a.id) + '</strong>' + (qeChanged('archetypes', a) ? ' <button class="btn ghost small" data-arch-rev="' + escapeHtml(a.id) + '" style="padding:2px 6px;font-size:10px" title="Ripristina i valori originali">↺</button>' : '') + '</td><td class="num-cell" title="' + escapeHtml(u.map(e => e.id).join(', ')) + '">' + (u.length || '—') + '</td>'
       + cols.map(c => '<td class="num-cell ' + (c.first ? 'qe-first ' : '') + (QE_ARCH_BASE.includes(c.k) || a[c.k] === null ? '' : 'editable-cell') + '" data-k="' + c.k + '">' + qeNum(a[c.k], 2) + '</td>').join('') + '</tr>'; }).join('') || '<tr class="empty-row"><td colspan="25">Nessun archetipo trovato.</td></tr>') + '</tbody></table></div></div>');
 }
+// Mette il campo di modifica SOPRA la cella: il vecchio contenuto resta sotto, invisibile, così righe e colonne non si spostano.
+// Restituisce il campo; per chiudere basta rimettere il vecchio innerHTML.
+function cellOverlay(td, html){
+  const keep = document.createElement('span'); keep.className = 'cell-keep'; keep.append(...td.childNodes);
+  td.append(keep); td.insertAdjacentHTML('beforeend', html); const i = td.lastElementChild; i.classList.add('cell-over');
+  i.focus = () => HTMLElement.prototype.focus.call(i, { preventScroll: true }); // la tabella non scorre da sola
+  return i;
+}
 function qeEditCell(td, value, save){
-  if(td.querySelector('input')) return; const old = td.innerHTML; td.innerHTML = '<input class="cell-input" type="number" step="any" style="min-width:80px" value="' + value + '">'; const i = td.firstChild; i.focus(); i.select(); let done = false;
+  if(td.querySelector('input')) return; const old = td.innerHTML; const i = cellOverlay(td, '<input class="cell-input" type="number" step="any" value="' + value + '">'); i.focus(); i.select(); let done = false;
   const end = ok => { if(done) return; done = true; const v = Number(i.value); if(ok && i.value !== '' && Number.isFinite(v) && v !== value) save(v); else td.innerHTML = old; };
   i.addEventListener('blur', () => end(true)); i.addEventListener('keydown', e => { if(e.key === 'Enter') end(true); if(e.key === 'Escape') end(false); });
 }

@@ -89,7 +89,7 @@ function renderNewEnemies(){
     + '<div class="chart-card"><div class="chart-head"><div class="chart-title">Sopravvivenza vs potenza di fuoco<span class="sub">&nbsp;&middot; EHP = vita totale (integrit&agrave; + scudo), DPS = danni al secondo, scala logaritmica, difficoltà ' + level + '</span></div></div><div class="chart-scroll"><svg id="neScatterChart"></svg></div></div>'
     + '<div class="table-shell"><div class="table-scroll"><table class="qe-table ne-table"><thead><tr class="qe-over"><th></th>' + groups.map(g => '<th colspan="' + g.n + '" class="qe-first">' + (g.n > 1 ? escapeHtml(g.name) : neHeadHtml(g.name)) + '</th>').join('') + '<th class="qe-first">Calcolata' + at + '</th><th class="qe-first">Sostituisce</th><th></th></tr><tr>'
     + th('id', 'ID') + F.map((f, i) => th(f.key, f.label, first.has(i) ? 'qe-first' : '')).join('') + th('threatIndex', 'Minaccia', 'qe-first') + '<th class="qe-first">' + neHeadHtml('Dove si trova') + '</th><th></th></tr></thead><tbody>'
-    + (rows.map(e => '<tr data-ne-row="' + id(e.id) + '"><td class="nowrap"><strong>' + id(e.id) + '</strong>' + (neDirty(e) ? ' <button class="btn ghost small" data-ne="revert" style="padding:2px 6px;font-size:10px" title="Ripristina i valori originali">↺</button>' : '') + '</td>'
+    + (rows.map(e => '<tr data-ne-row="' + id(e.id) + '"><td class="nowrap"><strong>' + id(e.id) + '</strong>' + ' <button class="btn ghost small" data-ne="revert" style="padding:2px 6px;font-size:10px' + (neDirty(e) ? '' : ';visibility:hidden') + '" title="Ripristina i valori originali">↺</button>' + '</td>'
       + F.map((f, i) => f.key === 'Faction' && neNameFaction(e.id, NE.factions) ? '<td class="nowrap' + (first.has(i) ? ' qe-first' : '') + '" title="Fissa: è nel nome. Per cambiarla duplica il nemico.">' + neShow(f, e[f.key]) + '<br><span class="qe-dim">fissa</span></td>' : '<td class="editable-cell' + (f.text ? '' : f.options ? ' nowrap' : ' num-cell') + (first.has(i) ? ' qe-first' : '') + '" data-k="' + f.key + '" title="' + f.key + '">' + neShow(f, e[f.key]) + '</td>').join('')
       + '<td class="num-cell qe-first" title="Vita totale ' + qeNum(e.ehp) + ' · danni al secondo ' + qeNum(e.dps) + '" style="color:var(--accent);font-weight:600">' + qeNum(e.threatIndex) + '</td><td class="qe-first ne-where">' + neWhere(e) + '</td>'
       + '<td class="nowrap"><button class="btn ghost small" data-ne="copy" title="Crea un nuovo nemico con questi valori">Duplica</button>' + (NE.seeded.includes(e.id) ? '' : ' <button class="btn ghost small" data-ne="delete" title="Elimina">&#128465;</button>') + '</td></tr>').join('')
@@ -132,8 +132,7 @@ async function neSend(url, method, body){
 }
 function neEditText(td, value, max, save){
   if(td.querySelector('input')) return;
-  const old = td.innerHTML; td.innerHTML = '<input class="cell-input" type="text" maxlength="' + max + '" style="min-width:150px">';
-  const i = td.firstChild; let done = false; i.value = value; i.focus(); i.select();
+  const old = td.innerHTML, i = cellOverlay(td, '<input class="cell-input" type="text" maxlength="' + max + '" style="min-width:150px">'); let done = false; i.value = value; i.focus(); i.select();
   const end = ok => { if(done) return; done = true; const v = i.value.trim(); if(ok && v !== value) save(v); else td.innerHTML = old; };
   i.addEventListener('blur', () => end(true)); i.addEventListener('keydown', k => { if(k.key === 'Enter') end(true); if(k.key === 'Escape') end(false); });
 }
@@ -142,8 +141,7 @@ function neEdit(td, id, f){
   if(f.text) return neEditText(td, e[f.key], f.max, save);
   if(!f.options) return qeEditCell(td, e[f.key], save);
   if(td.querySelector('select')) return;
-  const old = td.innerHTML; td.innerHTML = '<select class="cell-input">' + qeOpts(f.options.map(o => [o, f.key === 'Faction' ? neFaction(o) : o]), e[f.key]) + '</select>';
-  const s = td.firstChild; let done = false; s.focus();
+  const old = td.innerHTML, s = cellOverlay(td, '<select class="cell-input">' + qeOpts(f.options.map(o => [o, f.key === 'Faction' ? neFaction(o) : o]), e[f.key]) + '</select>'); let done = false; s.focus();
   const end = ok => { if(done) return; done = true; if(ok && s.value !== e[f.key]) save(s.value); else td.innerHTML = old; };
   s.addEventListener('change', () => end(true)); s.addEventListener('blur', () => end(true)); s.addEventListener('keydown', k => { if(k.key === 'Escape') end(false); });
 }
