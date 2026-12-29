@@ -651,6 +651,7 @@
   <section class="panel" id="panel-enemyarch" hidden></section>
   <section class="panel" id="panel-enemyweapons" hidden></section>
   <section class="panel" id="panel-enemycalc" hidden></section>
+  <section class="panel" id="panel-newenemies" hidden></section>
   <section class="panel" id="panel-stations" hidden>
     <div class="stats" id="stationStats"></div>
     <div class="toolbar">
@@ -1002,6 +1003,7 @@
 
 <script src="quest_enemy.js"></script>
 <script src="outpost_conquest.js"></script>
+<script src="new_enemies.js"></script>
 <script>
 /* ============================== DATA ============================== */
 const BODY_ITEMS = [];
@@ -1194,6 +1196,7 @@ const GROUPS = [
     {id:'d_stations', label:'Stations', pages:[{id:'dbstations',label:'Stations'}]},
     {id:'d_quest', label:'Quest', pages:[{id:'quest',label:'Elenco'},{id:'questgraph',label:'Grafo'},{id:'queststeps',label:'Passi'},{id:'questcheck',label:'Da controllare'}]},
     {id:'d_enemies', label:'Enemies', pages:[{id:'enemies',label:'Nemici'},{id:'enemyarch',label:'Archetipi'},{id:'enemyweapons',label:'Armi'},{id:'enemycalc',label:'Calcolatore'}]},
+    {id:'d_newenemies', label:'New Enemies', pages:[{id:'newenemies',label:'New Enemies'}]},
     {id:'d_outpost', label:'Outpost Conquest', pages:[{id:'outpost',label:'Catene di eventi'},{id:'outpostroles',label:'Ruoli delle identities'}]},
     {id:'d_identities', label:'Identities', temp:true, pages:[{id:'identities',label:'Identities'}]},
     {id:'d_events', label:'Events', gap:true, pages:[{id:'dbevents',label:'Tipi di evento'},{id:'dbevents_used',label:'Eventi delle quest'},{id:'dbevents_actions',label:'Azioni dei passi'}]},
@@ -1207,7 +1210,7 @@ const GROUPS = [
     {id:'s_identities', label:'IDENTITIES', pages:[{id:'ids_base',label:'IdentitiesBase'},{id:'ids_zone',label:'IdentitiesZone'},{id:'ids_npc',label:'IdentitiesNPC'},{id:'ids_widgets',label:'IdentityWidgets'},{id:'ids_reach',label:'ReachPointBehaviour'},{id:'ids_carto',label:'CartographyRule'}]},
   ]},
 ];
-const PANEL_IDS = ['dbmodules','outpost','outpostroles','dbevents','dbevents_used','dbevents_actions','questgraph','queststeps','questcheck','enemyarch','enemyweapons','enemycalc','dbstations','dbloc_stations','dbloc_modules','quest','stations','enemies','identities','entitysheet','modsheet','cargosheet','itemssheet','loc_identities','loc_entities','loc_quest','loc_eventsaudio','evt_mainevents','evt_eventtexts','stn_locks','stn_rules','ids_base','ids_zone','ids_npc','ids_widgets','ids_reach','ids_carto','settings'];
+const PANEL_IDS = ['dbmodules','outpost','outpostroles','dbevents','dbevents_used','dbevents_actions','questgraph','queststeps','questcheck','enemyarch','enemyweapons','enemycalc','newenemies','dbstations','dbloc_stations','dbloc_modules','quest','stations','enemies','identities','entitysheet','modsheet','cargosheet','itemssheet','loc_identities','loc_entities','loc_quest','loc_eventsaudio','evt_mainevents','evt_eventtexts','stn_locks','stn_rules','ids_base','ids_zone','ids_npc','ids_widgets','ids_reach','ids_carto','settings'];
 const lastPage = {};
 GROUPS.forEach(g => { if(g.children) g.pages = g.children.flatMap(c => c.pages); });
 function childOf(g, pageId){ return g && g.children && g.children.find(c => c.pages.some(p => p.id === pageId)); }
@@ -1461,7 +1464,7 @@ function isDirty(catId, id){
   return Object.keys(orig).some(k => String(cur[k] ?? '') !== String(orig[k] ?? ''));
 }
 function dirtyCountFor(catId){ return CAT_BY_ID[catId].items.filter(i => isDirty(catId, i.ID)).length; }
-function totalDirtyCount(){ return CATS.reduce((sum,c) => sum + dirtyCountFor(c.id), 0) + dirtyEnemyCount() + qeDirtyCount() + ocDirtyCount() + dirtyIdentityCount() + dirtyEntityCount() + dirtyModSheetCount() + Object.values(TAB_VIEWS).reduce((a, v) => a + v.dirtyCount(), 0); }
+function totalDirtyCount(){ return CATS.reduce((sum,c) => sum + dirtyCountFor(c.id), 0) + dirtyEnemyCount() + qeDirtyCount() + ocDirtyCount() + neDirtyCount() + dirtyIdentityCount() + dirtyEntityCount() + dirtyModSheetCount() + Object.values(TAB_VIEWS).reduce((a, v) => a + v.dirtyCount(), 0); }
 
 function fmtVal(col, v){
   if(v === undefined || v === null || v === '') return '—';
@@ -2110,12 +2113,13 @@ async function revertDrawer(){
 
 async function resetAllGlobal(){
   if(totalDirtyCount() === 0) return;
-  if(!confirm("Ripristinare tutte le modifiche in tutte le categorie (incluse Quest, Enemies, Identities e le catene di Outpost Conquest)? L'operazione non può essere annullata.")) return;
+  if(!confirm("Ripristinare tutte le modifiche in tutte le categorie (incluse Quest, Enemies, New Enemies, Identities e le catene di Outpost Conquest)? L'operazione non può essere annullata.")) return;
   try{
     await apiResetAllModules();
     if(dirtyEnemyCount() > 0) await apiResetAllEnemies();
     if(qeDirtyCount() > 0) await apiResetAllQuestEnemy();
     if(ocDirtyCount() > 0) await ocResetAll();
+    if(neDirtyCount() > 0) await neResetAll();
     if(dirtyIdentityCount() > 0) await apiSend('/api/identities/reset-all', 'POST').then(setIdentities);
     if(dirtyEntityCount() > 0) await apiResetAllEntities();
     if(dirtyModSheetCount() > 0) await apiSend('/api/modules-sheet/reset-all', 'POST').then(loadModulesSheet);
@@ -3059,10 +3063,11 @@ function startEnemyCellEdit(td, enemyId, key, type){
   });
 }
 
-function renderEnemyThreatChart(){
-  const rows = enemyFilteredList().slice().sort((a,b) => b.threatIndex - a.threatIndex);
-  const svg = document.getElementById('enemyThreatChart');
-  const legend = document.getElementById('enemyClassLegend');
+// I due grafici servono sia a Enemies sia a New Enemies (che passa le sue righe e i suoi elementi).
+function renderEnemyThreatChart(list = enemyFilteredList(), svgId = 'enemyThreatChart', legendId = 'enemyClassLegend'){
+  const rows = list.slice().sort((a,b) => b.threatIndex - a.threatIndex);
+  const svg = document.getElementById(svgId);
+  const legend = document.getElementById(legendId);
   if(!rows.length){ svg.style.display = 'none'; legend.innerHTML = ''; return; }
   svg.style.display = '';
 
@@ -3071,7 +3076,7 @@ function renderEnemyThreatChart(){
 
   const dataMax = Math.max(...rows.map(r => r.threatIndex));
   const chartMax = dataMax > 0 ? dataMax : 1;
-  const angle = rows.length > 20 ? 90 : (rows.length > 9 ? 45 : 0);
+  const angle = rows.length > 20 ? 90 : (rows.length > 1 ? 45 : 0); // barre strette: in orizzontale i nomi si coprono
   const LABEL_SPEC = { 0: {pad:34, len:9}, 45: {pad:92, len:17}, 90: {pad:146, len:24} }[angle];
   const barW = 16, gap = 8, plotH = 190, axisW = 52, topPad = 26;
   const width = axisW + rows.length * (barW + gap) + gap;
@@ -3138,16 +3143,15 @@ function logTicks(min, max){
   return ticks;
 }
 
-function renderEnemyScatterChart(){
-  const rows = enemyFilteredList();
-  const svg = document.getElementById('enemyScatterChart');
+function wideRange(v){ const a = Math.min(...v), b = Math.max(...v); return b / a < 10 ? [a / 3, b * 3] : [a, b]; } // pochi nemici simili: spazio per la griglia
+function renderEnemyScatterChart(rows = enemyFilteredList(), svgId = 'enemyScatterChart'){
+  const svg = document.getElementById(svgId);
   if(!rows.length){ svg.style.display = 'none'; return; }
   svg.style.display = '';
 
   const ehps = rows.map(r => Math.max(r.ehp,1));
   const dpss = rows.map(r => Math.max(r.dps,1));
-  const xMin = Math.min(...ehps), xMax = Math.max(...ehps);
-  const yMin = Math.min(...dpss), yMax = Math.max(...dpss);
+  const [xMin, xMax] = wideRange(ehps), [yMin, yMax] = wideRange(dpss);
 
   const width = 760, height = 380;
   const padL = 62, padR = 20, padT = 20, padB = 40;
@@ -3189,7 +3193,7 @@ function renderEnemyScatterChart(){
   svg.querySelectorAll('.scatter-dot').forEach(el => {
     const r = rows[Number(el.dataset.idx)];
     const show = (x,y) => {
-      tooltip.innerHTML = `<div class="tt-val">${escapeHtml(r.id)}${r.isBoss?' · BOSS':''}</div><div class="tt-name">EHP ${r.ehp.toLocaleString('it-IT')} · DPS ${Math.round(r.dps)}</div><div class="tt-rarity">${escapeHtml(r.weaponClass)} · Tier ${r.tier} · Minaccia ${r.threatIndex.toLocaleString('it-IT')}</div>`;
+      tooltip.innerHTML = `<div class="tt-val">${escapeHtml(r.id)}${r.isBoss?' · BOSS':''}</div><div class="tt-name">EHP ${r.ehp.toLocaleString('it-IT')} · DPS ${Math.round(r.dps)}</div><div class="tt-rarity">${escapeHtml(r.weaponClass)}${r.tier === undefined ? '' : ' · Tier ' + r.tier} · Minaccia ${r.threatIndex.toLocaleString('it-IT')}</div>`;
       tooltip.style.left = x+'px'; tooltip.style.top = (y-12)+'px'; tooltip.classList.add('show');
     };
     el.addEventListener('pointerenter', e => show(e.clientX, e.clientY));
@@ -4871,8 +4875,8 @@ function renderAll(){
   document.getElementById('panel-dbcol').hidden = !DBCOL[activeSection];
   document.getElementById('panel-dbmsec').hidden = !DBMSEC[activeSection];
 
-  if(qeRenderPage(activeSection) || ocRenderPage(activeSection)){
-    /* disegnata da quest_enemy.js o outpost_conquest.js */
+  if(qeRenderPage(activeSection) || ocRenderPage(activeSection) || neRenderPage(activeSection)){
+    /* disegnata da quest_enemy.js, outpost_conquest.js o new_enemies.js */
   } else if(activeSection === 'entities'){
     buildTabbar();
     CATS.forEach(c => {
@@ -5082,6 +5086,7 @@ function collectLocalChanges(){
   IDENTITIES.forEach(e => { const o = IDENTITY_ORIGINALS[e.id]; if(o) add('DATABASE › Identities', e.id, diff(e, o, IDENTITY_DIRTY_KEYS), '/api/identities/' + encodeURIComponent(e.id) + '/revert'); });
   qeLocalChanges(add, diff);
   ocLocalChanges(add);
+  neLocalChanges(add, diff);
   ENTITIES.forEach(e => { const o = ENTITY_ORIGINALS[e['(ID)']]; if(o) add('ENTITIES › Entities', e['(ID)'], diff(e, o, ENT_COLS), '/api/entities/' + encodeURIComponent(e['(ID)']) + '/revert'); });
   MODS.forEach(m => { const o = MOD_ORIG[m['(ID)']]; if(o) add('ENTITIES › Modules', m['(ID)'], diff(m, o, [...new Set([...Object.keys(m), ...Object.keys(o)])].filter(k => k !== '__ord')), '/api/modules-sheet/' + encodeURIComponent(m['(ID)']) + '/revert'); });
   const TAB_LABEL = {cargo: 'Cargo/Loot', items: 'Items'};
@@ -5110,7 +5115,7 @@ function openLocalChanges(){
     const x = list[Number(b.dataset.i)]; b.disabled = true;
     try{
       await apiSend(x.revert, 'POST');
-      await loadDataFromServer().catch(() => {}); await loadEnemies().catch(() => {}); await loadQuestEnemy().catch(() => {}); await loadIdentities().catch(() => {}); await loadOutposts().catch(() => {}); await loadEntities().catch(() => {}); await loadModulesSheet().catch(() => {});
+      await loadDataFromServer().catch(() => {}); await loadEnemies().catch(() => {}); await loadQuestEnemy().catch(() => {}); await loadIdentities().catch(() => {}); await loadOutposts().catch(() => {}); await loadNewEnemies().catch(() => {}); await loadEntities().catch(() => {}); await loadModulesSheet().catch(() => {});
       for(const v of Object.values(TAB_VIEWS)){ await v.load().catch(() => {}); }
       for(const v of Object.values(GRID_VIEWS)){ if(v.tab === 'entities') await v.load().catch(() => {}); }
       renderAll(); renderDirtyPill(); showToast('Riga ripristinata: ' + x.id); openLocalChanges();
@@ -5346,6 +5351,7 @@ document.getElementById('stationSyncBtn').addEventListener('click', openStations
 
 qeInit();
 ocInit();
+neInit();
 
 async function init(){
   await hgLogin(false);
@@ -5367,6 +5373,11 @@ async function init(){
     await loadEnemies();
   }catch(err){
     console.error('Impossibile caricare data/enemies.json', err);
+  }
+  try{
+    await loadNewEnemies();
+  }catch(err){
+    console.error('Impossibile caricare /api/new-enemies', err);
   }
   try{
     await loadIdentities();

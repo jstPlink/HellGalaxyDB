@@ -671,7 +671,7 @@ function serveStatic(req, res, urlPath) {
       headers['Cache-Control'] = 'no-cache';
       data = Buffer.from(data.toString('utf8').replace('<p id="appVersion"></p>', '<p id="appVersion">' + (APP_VERSION ? 'v' + APP_VERSION : '') + '</p>'), 'utf8');
     }
-    if (['quest_enemy.js', 'outpost_conquest.js'].includes(relPosix)) headers['Cache-Control'] = 'no-cache';
+    if (['quest_enemy.js', 'outpost_conquest.js', 'new_enemies.js'].includes(relPosix)) headers['Cache-Control'] = 'no-cache';
     res.writeHead(200, headers);
     res.end(data);
   });
@@ -683,6 +683,8 @@ const tabsHandler = require('./scripts/tabs_server')({ db, sendJson, readJsonBod
 const questEnemy = require('./scripts/quest_enemy').create({ db, sendJson, readJsonBody });
 // Catene di eventi per la conquista degli avamposti (scheda DATABASE › Outpost Conquest)
 const outpostConquest = require('./scripts/outpost_conquest').create({ db, sendJson, readJsonBody });
+// Nemici semplificati, un Data Asset per nave (scheda DATABASE › New Enemies)
+const newEnemies = require('./scripts/new_enemies').create({ db, sendJson, readJsonBody });
 // Righe nuove/eliminate dall'app (ENTITIES, MODULES, CARGO/LOOT, ITEMS)
 const translations = require('./scripts/translations')({ db, sendJson, readJsonBody });
 const unlockConditions = require('./scripts/unlock_conditions')({ db, sendJson, readJsonBody });
@@ -714,7 +716,7 @@ try { APP_VERSION = fs.readFileSync(path.join(__dirname, 'VERSION'), 'utf8').tri
 // Nessun blocco: chi modifica non viene mai fermato (decisione dell'utente, 2026-10-08).
 const changeLog = []; let changeRev = 0;
 const CHANGE_LABELS = [[/^\/api\/import\/(bundle|delta)/, 'i dati (inviati dall\'app locale)'], [/^\/api\/entities/, 'ENTITIES'], [/^\/api\/modules-sheet/, 'MODULES'], [/^\/api\/tabs\/cargo/, 'CARGO/LOOT'], [/^\/api\/tabs\/items/, 'ITEMS'],
-  [/^\/api\/grid\/entities/, 'Localization Master › Entities'], [/^\/api\/grid\/([a-z]+)/, 'Localization/Events'], [/^\/api\/(modules|enemies|identities|producers|quests|quest-steps|quest-enemy|archetypes|outpost-conquest)/, 'DATABASE'], [/^\/api\/sync\/pull\/(entities|modules|tab|grid)/, 'importazione dal foglio']];
+  [/^\/api\/grid\/entities/, 'Localization Master › Entities'], [/^\/api\/grid\/([a-z]+)/, 'Localization/Events'], [/^\/api\/(modules|enemies|new-enemies|identities|producers|quests|quest-steps|quest-enemy|archetypes|outpost-conquest)/, 'DATABASE'], [/^\/api\/sync\/pull\/(entities|modules|tab|grid)/, 'importazione dal foglio']];
 function recordChange(req, urlPath, queryString, status) {
   if (status >= 400 || req.method === 'GET') return;
   if (/^\/api\/(agent|project-update|unreal|users|remote)\b/.test(urlPath) || /^\/api\/sync\/unreal/.test(urlPath)) return;
@@ -743,6 +745,7 @@ const HISTORY_SNAP = [
   ['ITEMS', "SELECT id, current_json AS j FROM sheet_rows WHERE tab = 'items'"],
   ['DATABASE › moduli', 'SELECT id, current_json AS j FROM modules'],
   ['DATABASE › enemies', 'SELECT id, current_json AS j FROM enemies'],
+  ['DATABASE › new enemies', 'SELECT id, current_json AS j FROM new_enemies'],
   ['DATABASE › quest', 'SELECT id, current_json AS j FROM quests'],
   ['DATABASE › passi quest', 'SELECT id, current_json AS j FROM quest_steps'],
   ['DATABASE › outpost conquest', 'SELECT id, current_json AS j FROM outpost_conquest'],
@@ -970,6 +973,7 @@ const server = http.createServer(async (req, res) => {
 
     if (await questEnemy(req, res, urlPath)) return;
     if (await outpostConquest(req, res, urlPath)) return;
+    if (await newEnemies(req, res, urlPath)) return;
 
     if (urlPath === '/api/enemies' && req.method === 'GET') {
       return sendJson(res, 200, getAllEnemies());

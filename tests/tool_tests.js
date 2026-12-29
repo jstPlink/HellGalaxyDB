@@ -1327,3 +1327,35 @@ test('T54 Outpost Conquest: catene, ruoli, controlli, esportazione, ripristino',
   assert.ok((await api('GET', '/api/history?q=Conquest_Actor_Iron_Outpost_A', null, AUTH)).json.items.length);
   await api('POST', '/api/identities/reset-all', null, AUTH);
 });
+
+test('T56 nuovi nemici: seme, formule dei grafici, limiti, copia, eliminazione, ripristino, nuova migrazione', async () => {
+  const B = '/api/new-enemies', U = B + '/BrotherPickaxe', { neStats } = require('../new_enemies.js'), { migrate, check } = require('../scripts/new_enemies.js');
+  let r = await api('GET', B, null, AUTH);
+  const e = r.json.items.find(x => x.id === 'BrotherPickaxe');
+  assert.deepEqual(neStats(e), { ehp: 10500, dps: 1500, threatIndex: 3969 });
+  assert.deepEqual([neStats(e, 0).ehp, neStats(e, 2).ehp, neStats(e, 2).dps], [4000, 26500, 1500], 'la difficoltà cambia solo vita e scudo');
+  assert.equal(neStats({ ...e, RocketsPerLaunch: 3, RocketDamage: 1000 }).dps, 1800);
+  assert.equal(r.json.fields.length, 16);
+  assert.ok(r.json.items.every(x => check(x) === ''));
+  const put = fields => api('PUT', U, { fields }, AUTH);
+  for (const bad of [{ Integrity: 0 }, { Accuracy: 1.1 }, { RocketsPerLaunch: 1.5 }, { MinDamage: 700 }, { Shield: '5' }, { Faction: 'IRON' }, { CombatStyle: 'Boh' }, { id: 'x' }, {}]) assert.equal((await put(bad)).status, 400, JSON.stringify(bad));
+  r = await put({ Shield: 6000, CombatStyle: 'Ranged' });
+  assert.equal(r.json.items.find(x => x.id === e.id).Shield, 6000);
+  assert.equal(r.json.originals[e.id].Shield, 5000);
+  assert.equal((await api('POST', B, { id: 'Prova_1', from: e.id }, AUTH)).json.items.find(x => x.id === 'Prova_1').Shield, 6000);
+  assert.equal((await api('POST', B, { id: 'prova_1' }, AUTH)).status, 409);
+  assert.equal((await api('POST', B, { id: 'a b' }, AUTH)).status, 400);
+  assert.equal((await api('POST', B, { id: 'Nuovo' }, AUTH)).status, 200);
+  assert.equal((await api('DELETE', U, null, AUTH)).status, 400, 'quelli letti da Unreal non si eliminano');
+  for (const id of ['Prova_1', 'Nuovo']) assert.equal((await api('DELETE', B + '/' + id, null, AUTH)).status, 200);
+  assert.ok((await api('GET', '/api/history?q=BrotherPickaxe', null, AUTH)).json.items.some(h => h.field === 'Shield'));
+  assert.deepEqual((await api('POST', U + '/revert', null, AUTH)).json.items.find(x => x.id === e.id), r.json.originals[e.id]);
+  // fonte aggiornata: valori nuovi, ma resta il campo cambiato nell'app
+  const { DatabaseSync } = require('node:sqlite'), db = new DatabaseSync(':memory:'), f = path.join(tmp, 'ne.json');
+  const write = x => fs.writeFileSync(f, JSON.stringify({ enemies: [x] })), cur = () => JSON.parse(db.prepare('SELECT current_json AS j FROM new_enemies').get().j);
+  const src = r.json.originals[e.id]; write(src); migrate(db, f);
+  db.prepare('UPDATE new_enemies SET current_json = ?').run(JSON.stringify({ ...src, Shield: 7000 }));
+  write({ ...src, Shield: 4000, Integrity: 9000 }); migrate(db, f);
+  assert.deepEqual([cur().Shield, cur().Integrity], [7000, 9000]);
+  db.close();
+});

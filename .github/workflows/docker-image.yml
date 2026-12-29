@@ -19,6 +19,8 @@ on:
       - quest_enemy.js
       - outpost_conquest.js
       - scripts/outpost_conquest.js
+      - new_enemies.js
+      - scripts/new_enemies.js
       - scripts/migrate_identities_to_db.js
       - scripts/migrate_entities_to_db.js
       - scripts/sheet_mappings.js

@@ -1,0 +1,8 @@
+{
+  "source": "UHsShipEnemyData, /Game/1_DEV/SimplifiedEnemies/, valori letti il 2026-12-29",
+  "enemies": [
+    { "id": "BrotherPickaxe", "Integrity": 5500, "Shield": 5000, "ShieldRechargeDelay": 25, "ShieldRechargeRate": 0.1, "Faction": "FACTION_IRON",
+      "MainWeapon": "GatlingIron", "MinDamage": 350, "MaxDamage": 650, "ShotsPerSecond": 4, "Accuracy": 0.75,
+      "RocketsPerLaunch": 0, "RocketDamage": 0, "RocketInterval": 10, "MaxSpeed": 1836, "TurnRate": 61.2, "CombatStyle": "Aggressive" }
+  ]
+}
