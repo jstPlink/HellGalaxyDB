@@ -468,7 +468,7 @@ async function ueCall(url, body){
 }
 function ueValue(d, v){
   if(v === null || v === undefined) return '—';
-  if(ueState.src === 'data') return typeof v === 'boolean' ? (v ? 'sì' : 'no') : typeof v === 'number' ? qeNum(v, 4) : escapeHtml(String(v));
+  if(ueState.src === 'data') return typeof v === 'boolean' ? (v ? 'sì' : 'no') : typeof v === 'number' ? qeNum(v, 4) : escapeHtml(Array.isArray(v) ? v.join(', ') || '(vuoto)' : String(v) || '(vuoto)');
   if(d.kind === 'difficulty') return dfShow({ ...dfGet(d.id), value: v }, 'value');
   const f = d.kind === 'style' ? null : neField(d.id, d.key);
   if(f && f.attacks) return v.length + (v.length === 1 ? ' attacco' : ' attacchi');
@@ -482,7 +482,8 @@ function ueAttackDiff(d){
 function ueRow(d, i, choice){
   const sub = d.key === 'SpecialAttacks' ? ueAttackDiff(d).map(t => '<div class="qe-dim">' + escapeHtml(t) + '</div>').join('') : '';
   const diff = d.kind === 'difficulty', name = diff ? (DF_GROUPS.find(g => g[0] === d.id.split('.')[0]) || [])[1] + ' · ' + d.label : d.kind === 'style' ? csName(d.id) : d.id;
-  return '<tr><td' + (diff ? '' : ' class="nowrap"') + '><strong>' + escapeHtml(name) + '</strong></td><td>' + escapeHtml(diff ? d.group : [d.group !== d.label && d.group, d.label].filter(Boolean).join(' · ')) + (d.status === 'no' ? '<div class="qe-dim">oggi il gioco non lo legge</div>' : '') + sub + '</td><td class="num-cell nowrap qe-first">' + ueValue(d, d.app) + '</td><td class="num-cell nowrap">' + ueValue(d, d.unreal) + '</td>'
+  const wrap = ueState.src === 'data' ? 'ue-wrap' : 'nowrap';
+  return '<tr><td' + (diff ? '' : ' class="nowrap"') + '><strong>' + escapeHtml(name) + '</strong></td><td>' + escapeHtml(diff ? d.group : [d.group !== d.label && d.group, d.label].filter(Boolean).join(' · ')) + (d.status === 'no' ? '<div class="qe-dim">oggi il gioco non lo legge</div>' : '') + sub + '</td><td class="num-cell ' + wrap + ' qe-first">' + ueValue(d, d.app) + '</td><td class="num-cell ' + wrap + '">' + ueValue(d, d.unreal) + '</td>'
     + '<td class="qe-first"><select class="selbox" data-ue-pick="' + i + '" title="Cosa fare di questo valore">' + qeOpts([d.canSend !== false && ['send', 'Invia a Unreal'], d.canTake !== false && ['take', 'Prendi da Unreal'], ['', 'Lascia così']].filter(Boolean), choice) + '</select></td></tr>';
 }
 // Con più sezioni si vede e si applica una sezione alla volta: non parte mai qualcosa che non è sullo schermo.
@@ -498,12 +499,15 @@ function ueBody(){
     + (u.done.skipped.length ? note('Non applicati: ' + u.done.skipped.map(s => escapeHtml(s.id + ', ' + s.key + ': ' + s.reason)).join('; '), '--danger') : '')
     + (u.done.notDirty.length ? note('Attenzione: Unreal non segna come modificati ' + escapeHtml(u.done.notDirty.join(', ')) + '. Salvali a mano.', '--danger') : '') : '';
   const table = Object.entries(UE_SIDES).map(([side, [title]]) => { const r = d.diffs.map((x, i) => [x, i]).filter(([x]) => x.side === side && ueSeen(x)); return !r.length ? '' : '<h3 class="qe-h" style="margin:16px 0 10px">' + title + ' <span class="qe-dim">' + r.length + '</span></h3><div class="table-shell"><div class="table-scroll"><table class="qe-table ne-table"><thead><tr><th>' + UE_SRC[u.src].head + '</th><th>Valore</th><th class="qe-first">App</th><th>Unreal</th><th class="qe-first">Cosa fare</th></tr></thead><tbody>' + r.map(([x, i]) => ueRow(x, i, u.choice[i])).join('') + '</tbody></table></div></div>'; }).join('');
-  const tabs = u.area ? '<div class="chips" style="margin:10px 0">' + u.data.parts.map(p => '<button class="chip' + (p.area === u.area ? ' active' : '') + '" data-ue-area="' + p.area + '">' + p.title + ' ' + p.diffs + '</button>').join('') + '</div>' : '';
+  if(d.error) d.compared = 0;
+  const tabs = u.area ? '<div class="chips" style="margin:10px 0">' + u.data.parts.map(p => '<button class="chip' + (p.area === u.area ? ' active' : '') + '" data-ue-area="' + p.area + '">' + p.title + ' ' + (p.error ? '!' : p.diffs) + '</button>').join('') + '</div>' : '';
   const ids = (label, list, end) => !list.length ? '' : list.length < 20 ? note(label + ': ' + escapeHtml(list.join(', ')) + end) : '<details style="margin:0 0 12px"><summary>' + label + ': ' + list.length + '</summary>' + note(escapeHtml(list.join(', ')) + end) + '</details>';
-  return tabs + (UE_SRC[u.src].warn && d.diffs.length ? note(UE_SRC[u.src].warn, '--r-legendary') : '') + done + (table || note(d.compared + ' valori confrontati: app e Unreal sono uguali.', u.done ? '' : '--good'))
+  const intro = (d.note ? '<p class="qe-dim">' + escapeHtml(d.note) + '</p>' : '') + (d.error ? note(escapeHtml(d.error), '--danger') : '');
+  return tabs + intro + (UE_SRC[u.src].warn && d.diffs.length ? note(UE_SRC[u.src].warn, '--r-legendary') : '') + done + (d.error ? '' : table || note(d.compared + ' valori confrontati: app e Unreal sono uguali.', u.done ? '' : '--good'))
     + ids('Solo nell\'app, senza Data Asset in Unreal', d.absent, '. Vanno creati in Unreal.')
     + ids('Solo in Unreal, non ancora nell\'app', d.extra, '.')
-    + ids('Scritti male nell\'app, non confrontati', d.invalid || [], '.') + ids('Nomi doppi in Unreal', d.duplicates || [], '. Uso quello nella cartella della sezione; se non c\'è, non lo confronto.')
+    + ids('Scritti male nell\'app, non confrontati', d.invalid || [], '.') + ids('Nomi doppi in Unreal', d.duplicates || [], '. Se non è chiaro quale sia quello giusto, non lo confronto.')
+    + ids('Senza item interni in Unreal, non confrontati', d.empty || [], '.') + ids('Testi senza un posto riconosciuto in Unreal', d.other || [], '.')
     + (d.missing.length ? note('Campi non trovati in Unreal: ' + escapeHtml(d.missing.join(', ')) + '.') : '')
     + (d.unsaved.length && !u.done ? note('Modifiche non salvate nell\'Editor: ' + escapeHtml(d.unsaved.join(', ')) + '.') : '');
 }
@@ -514,9 +518,23 @@ function ueRender(){
   o.innerHTML = '<div role="dialog" aria-label="Confronto con Unreal" style="background:var(--surface);border:1px solid var(--border);border-radius:10px;padding:22px;width:100%;max-width:980px;max-height:90vh;display:flex;flex-direction:column;color:var(--text);line-height:1.5"><h3 style="margin:0 0 4px">' + UE_SRC[ueState.src].title + '</h3><div style="overflow:auto;flex:1">' + ueBody() + '</div>'
     + '<div style="display:flex;gap:8px;margin-top:14px;flex-wrap:wrap">' + (list ? '<button class="btn primary" data-ue="apply"' + (s + t ? '' : ' disabled') + '>' + ueApplyLabel() + '</button>' : '') + '<button class="btn ghost" data-ue="again"' + (ueState.busy ? ' disabled' : '') + '>Confronta di nuovo</button><button class="btn ghost" data-ue="close">Chiudi</button></div></div>';
 }
+// Una sezione per volta: ogni lettura è breve e, se una non riesce, le altre si vedono lo stesso. only = rilegge solo quella e tiene le altre.
+async function ueReadAll(me, only){
+  const old = me.old, areas = (await apiGet('/api/unreal-data/areas')).areas, out = { parts: [], diffs: [], compared: 0, missing: [], unsaved: [] };
+  for(const [i, a] of areas.entries()){
+    let d = old && only && a.id !== only ? { parts: old.parts.filter(p => p.area === a.id), diffs: old.diffs.filter(x => x.kind === a.id) } : null;
+    if(!d){
+      if(ueState !== me) return out; me.busy = 'Leggo da Unreal ' + escapeHtml(a.title) + ' (' + (i + 1) + ' di ' + areas.length + ')&hellip;'; ueRender();
+      try{ d = await ueCall('/api/unreal-data/preview', { areas: [a.id] }); }
+      catch(err){ if(/^agent_|^play$/.test(err.code || '') || !out.parts.length && !i) throw err; d = { parts: [{ area: a.id, title: a.title, rows: 0, compared: 0, diffs: 0, invalid: [], absent: [], extra: [], duplicates: [], missing: [], unsaved: [], error: err.message }], diffs: [] }; }
+    }
+    out.parts.push(...d.parts); out.diffs.push(...d.diffs);
+  }
+  return out;
+}
 async function ueCompare(src, done){
-  const was = ueState && ueState.src === src ? ueState.area : '', me = ueState = { src, busy: 'Leggo i valori da Unreal&hellip;', done }; ueRender();
-  try{ const data = await ueCall(UE_SRC[src].url + 'preview'); if(ueState !== me) return; Object.assign(me, { busy: '', data, area: data.parts ? was || (data.parts.find(p => p.diffs) || data.parts[0]).area : '', choice: data.diffs.map(d => { const c = UE_SIDES[d.side][1]; return c === 'send' && d.canSend === false || c === 'take' && d.canTake === false ? '' : c; }) }); }
+  const prev = ueState && ueState.src === src ? ueState : {}, was = prev.area || '', me = ueState = { src, old: prev.data || prev.old, reload: prev.reload, busy: 'Leggo i valori da Unreal&hellip;', done }; ueRender();
+  try{ const data = src === 'data' ? await ueReadAll(me, was && done ? was : '') : await ueCall(UE_SRC[src].url + 'preview'); if(ueState !== me) return; Object.assign(me, { busy: '', data, area: data.parts ? was || (data.parts.find(p => p.diffs) || data.parts[0]).area : '', choice: data.diffs.map(d => { const c = UE_SIDES[d.side][1]; return c === 'send' && d.canSend === false || c === 'take' && (d.canTake === false || d.emptyInUnreal) ? '' : c; }) }); }
   catch(err){ if(ueState !== me) return; Object.assign(me, { busy: '', error: (done && done.written.length ? done.written.length + ' valori scritti in Unreal, ma la rilettura non è riuscita. ' : '') + err.message, code: err.code }); }
   ueRender();
 }
@@ -527,7 +545,7 @@ async function ueApply(){
   catch(err){ Object.assign(me, { busy: '', error: err.message, code: err.code }); if(ueState === me) ueRender(); }
 }
 async function ueReload(area){
-  if(area === 'entities') await loadEntities(); else if(area === 'modules') await loadModulesSheet(); else for(const v of Object.values(TAB_VIEWS)) if(v.tab === area) await v.load();
+  if(area === 'entities') await loadEntities(); else if(area === 'modules') await loadModulesSheet(); else if(!['cargo', 'items'].includes(area)){ ueState.reload = true; return; } else for(const v of Object.values(TAB_VIEWS)) if(v.tab === area) await v.load();
   renderAll();
 }
 function neRefresh(){ renderNewEnemies(); renderAbilities(); renderCombatStyles(); renderLoot(); }
@@ -536,7 +554,7 @@ function ueInit(){
     const open = e.target.closest('[data-ue-open]'); if(open) return ueCompare(open.dataset.ueOpen || 'pawns');
     const ar = e.target.closest('#ueOverlay [data-ue-area]'); if(ar){ ueState.area = ar.dataset.ueArea; ueState.done = null; return ueRender(); }
     const b = e.target.closest('#ueOverlay [data-ue]'); if(!b) return; const a = b.dataset.ue;
-    if(a === 'close'){ ueState = null; ueRender(); } else if(a === 'again') ueCompare(ueState.src); else if(a === 'apply') ueApply(); else if(a === 'agent'){ ueState = null; ueRender(); showAgentHelp(); }
+    if(a === 'close'){ const reload = ueState.reload; ueState = null; ueRender(); if(reload) location.reload(); } else if(a === 'again') ueCompare(ueState.src); else if(a === 'apply') ueApply(); else if(a === 'agent'){ ueState = null; ueRender(); showAgentHelp(); }
   });
   document.addEventListener('change', e => { const s = e.target.closest('#ueOverlay [data-ue-pick]'); if(!s) return; ueState.choice[Number(s.dataset.uePick)] = s.value; const [x, y] = ueCount(), b = document.querySelector('#ueOverlay [data-ue="apply"]'); b.textContent = ueApplyLabel(); b.disabled = !(x + y); });
 }

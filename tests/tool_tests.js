@@ -75,7 +75,7 @@ function startMockMcp() {
       if (m.method === 'notifications/initialized') { res.writeHead(202); return res.end(); }
       if (m.method === 'tools/call') {
         mcpCalls.push({ session: req.headers['mcp-session-id'], name: m.params.name, args: m.params.arguments });
-        if (/Pawn semplificati e Combat Styles|Outpost Conquest \(v0\.2\.29\)|DA_DifficultyConfig, il file|Entities, Modules, Cargo\/Loot e Items \(v0\.2\.31\)/.test(m.params.arguments.code) && mcpSync) {
+        if (/Pawn semplificati e Combat Styles|Outpost Conquest \(v0\.2\.29\)|DA_DifficultyConfig, il file|Data Asset del gioco \(v0\.2\.31\)|Regole delle stazioni e DataTable/.test(m.params.arguments.code) && mcpSync) {
           const c = /run\("([^"]+)", apply=(True|False)\)\s*$/.exec(m.params.arguments.code);
           return send({ jsonrpc: '2.0', id: m.id, result: { content: [{ type: 'text', text: JSON.stringify({ success: true, output: JSON.stringify(mcpSync(JSON.parse(Buffer.from(c[1], 'base64').toString('utf8')), c[2] === 'True')), saved_packages: [] }) }] } });
         }
@@ -1716,7 +1716,7 @@ test('T70 Entities, Modules, Cargo/Loot e Items con Unreal: confronto per sezion
   // Unreal finto con gli stessi valori dell'app (celle vuote = valore neutro)
   const load = async () => ({ entities: (await api('GET', '/api/entities', null, AUTH)).json.items, modules: (await api('GET', '/api/modules-sheet', null, AUTH)).json.items, cargo: (await api('GET', '/api/tabs/cargo', null, AUTH)).json.items, items: (await api('GET', '/api/tabs/items', null, AUTH)).json.items });
   const app = await load();
-  for (const [area, rows] of Object.entries(app)) { assert.ok(rows.length, area); for (const r of rows) for (const x of AREAS[area].fields(r)) { const v = toUnreal(x, r[x.key]); (ue[x.asset + r['(ID)']] = ue[x.asset + r['(ID)']] || {})[x.prop] = v === undefined ? (x.type === 'number' ? 0 : x.type === 'bool' ? false : x.type === 'text' ? '' : null) : x.type === 'enum' ? v.toUpperCase() : v; } }
+  for (const [area, rows] of Object.entries(app)) { assert.ok(rows.length, area); for (const r of rows) for (const x of AREAS[area].fields(r)) { const v = toUnreal(x, r[x.key]);  (ue[x.asset + r['(ID)']] = ue[x.asset + r['(ID)']] || {})[x.prop] = v === undefined ? (x.type === 'number' ? 0 : x.type === 'bool' ? false : x.type === 'text' ? '' : null) : x.type === 'enum' ? v.toUpperCase() : v; } }
   mcpSync = (p, apply) => {
     if (apply && play) return { error: 'play' };
     const o = { error: '', rows: {}, absent: [], duplicates: [], extra: { EDA_: ['EDA_SoloUnreal'] }, missing: [], written: [], skipped: [], unsaved: [], not_dirty: [] };
@@ -1731,13 +1731,13 @@ test('T70 Entities, Modules, Cargo/Loot e Items con Unreal: confronto per sezion
   const E = app.entities.find(e => e.Label && !e.Label.includes('[C]') && e.BasePrice)['(ID)'], C = app.cargo.find(c => c.StackValue)['(ID)'], M = app.modules.find(m => Number(m.HullIntegrity) > 0)['(ID)'];
   const ent = async () => (await load()).entities.find(e => e['(ID)'] === E);
   try {
-    let d = await prev();
+    const FOUR = ['entities', 'modules', 'cargo', 'items'], prev4 = () => prev(FOUR); let d = await prev4();
     assert.deepEqual(d.diffs.filter(x => x.side === 'app' || x.side === 'both').filter(x => x.kind !== 'entities'), []);
     assert.deepEqual([d.parts.map(p => p.area), d.absent, d.invalid], [['entities', 'modules', 'cargo', 'items'], [], []]); assert.ok(d.compared > 3000);
     const start = d.diffs.length; assert.equal(start, 0, JSON.stringify(d.diffs.slice(0, 3)));
     await api('PUT', '/api/entities/' + encodeURIComponent(E), { fields: { BasePrice: '4321' } }, AUTH);
     ue['EDA_' + E].label = 'Nome da Unreal'; ue['SMDA_' + M].hull_integrity = 77; ue['LDA_' + C].attractable = !ue['LDA_' + C].attractable; ue['EDA_' + E].icon = { other: 'MaterialInstance X' };
-    d = await prev(); const side = Object.fromEntries(d.diffs.map(x => [x.id + '.' + x.key, x.side]));
+    d = await prev4(); const side = Object.fromEntries(d.diffs.map(x => [x.id + '.' + x.key, x.side]));
     assert.deepEqual(side, { [E + '.BasePrice']: 'app', [E + '.Label']: 'unreal', [M + '.HullIntegrity']: 'unreal', [C + '.Attractable']: 'unreal' }, 'il materiale al posto dell\'icona non è una differenza');
     assert.equal((await prev(['cargo'])).parts.length, 1);
     const pick = key => d.diffs.filter(x => x.key === key).map(({ kind, id, key, was }) => ({ kind, id, key, was }));
@@ -1746,18 +1746,84 @@ test('T70 Entities, Modules, Cargo/Loot e Items con Unreal: confronto per sezion
     assert.deepEqual([r.json.written.length, r.json.taken.length, r.json.skipped, ue['EDA_' + E].base_price], [1, 3, [], 4321]);
     const now = await load(); assert.deepEqual([(await ent()).Label, now.modules.find(m => m['(ID)'] === M).HullIntegrity], ['Nome da Unreal', '77']);
     assert.equal(now.cargo.find(c => c['(ID)'] === C).Attractable, ue['LDA_' + C].attractable ? 'TRUE' : 'FALSE');
-    d = await prev(); assert.deepEqual(d.diffs, []);
+    d = await prev4(); assert.deepEqual(d.diffs, []);
     // cambiato in Unreal dopo il confronto: non si scrive
-    await api('PUT', '/api/entities/' + encodeURIComponent(E), { fields: { BasePrice: '10' } }, AUTH); d = await prev(); ue['EDA_' + E].base_price = 5; r = await apply({ send: pick('BasePrice') });
+    await api('PUT', '/api/entities/' + encodeURIComponent(E), { fields: { BasePrice: '10' } }, AUTH); d = await prev4(); ue['EDA_' + E].base_price = 5; r = await apply({ send: pick('BasePrice') });
     assert.deepEqual([r.json.written.length, r.json.skipped.length, ue['EDA_' + E].base_price], [0, 1, 5]);
-    d = await prev(); assert.equal(d.diffs[0].side, 'both');
+    d = await prev4(); assert.equal(d.diffs[0].side, 'both');
     // cella vuota: non decide, si può solo prendere
-    await api('PUT', '/api/entities/' + encodeURIComponent(E), { fields: { BasePrice: '' } }, AUTH); d = await prev(); assert.deepEqual([d.diffs[0].canSend, d.diffs[0].canTake], [false, true]);
-    await api('PUT', '/api/entities/' + encodeURIComponent(E), { fields: { BasePrice: 'dieci' } }, AUTH); d = await prev(); assert.equal(d.invalid.length, 1);
+    await api('PUT', '/api/entities/' + encodeURIComponent(E), { fields: { BasePrice: '' } }, AUTH); d = await prev4(); assert.deepEqual([d.diffs[0].canSend, d.diffs[0].canTake], [false, true]);
+    await api('PUT', '/api/entities/' + encodeURIComponent(E), { fields: { BasePrice: 'dieci' } }, AUTH); d = await prev4(); assert.equal(d.invalid.length, 1);
     delete ue['CIDA_' + C]; assert.deepEqual((await prev(['cargo'])).absent, ['CIDA_' + C]);
-    for (const bad of [{ send: [{ kind: 'boh', id: E, key: 'Label', was: 1 }] }, { send: [{ kind: 'entities', id: E, key: '(ID)', was: 1 }] }, { take: [{ kind: 'entities', id: 'Boh', key: 'Label', was: 'x' }] }]) assert.equal((await apply(bad)).status, 400);
+    for (const bad of [{ send: [{ kind: 'boh', id: E, key: 'Label', was: 1 }] }, { send: [{ kind: 'entities', id: E, key: 'Label' }] }, { take: 'x' }]) assert.equal((await apply(bad)).status, 400);
+    r = await apply({ send: [{ kind: 'entities', id: E, key: '(ID)', was: 1 }], take: [{ kind: 'entities', id: 'Boh', key: 'Label', was: 'x' }] }); assert.deepEqual([r.json.written, r.json.taken, r.json.skipped.length], [[], [], 2]);
     assert.equal((await api('POST', '/api/unreal-data/preview', { areas: ['constructor'] }, AUTH)).status, 400);
   } finally {
     mcpSync = null; await stopServer(); await startServer();
   }
+});
+
+test('T71 Quest, passi, identities, corpi, stazioni, DA_SUI, eventi e testi con Unreal', async () => {
+  if (!mcp || !mcp.listening) await startMockMcp();
+  const full = path.join(tmp, 'full2.db'); fs.copyFileSync(path.join(ROOT, 'data', 'hellgalaxy.db'), full); await stopServer(); await startServer({ HG_DB_PATH: full });
+  const { AREAS, toUnreal, rewardFields, rewardList, evParse, evText, ftext } = require('../scripts/unreal_data'), { DatabaseSync } = require('node:sqlite');
+  // pezzi puri
+  const rw = ['CR_700', 'BLPU_SBDY06-Blade', 'IAL_UP_200', 'GAL_DOWN_50']; assert.deepEqual(rewardList(rewardFields(rw)), rw);
+  assert.equal(evText(evParse('EV_SE_COL-Gold(30, SS-MugaiBabe) EV_X')), 'EV_SE_COL-Gold(30, SS-MugaiBabe) EV_X');
+  assert.equal(ftext('NSLOCTEXT("a", "b", "old")', 'di "x"\n'), 'NSLOCTEXT("a", "b", "di \\"x\\"\\n")');
+  const ro = new DatabaseSync(full); ro.exec('PRAGMA busy_timeout = 5000'); const J = t => ro.prepare('SELECT id, current_json FROM ' + t).all().map(r => [r.id, JSON.parse(r.current_json)]), grid = t => ro.prepare('SELECT cells_json FROM grid_rows WHERE tab = ? ORDER BY row_no').all(t).map(r => JSON.parse(r.cells_json));
+  const heads = t => JSON.parse(ro.prepare('SELECT headers_json FROM grid_tabs WHERE tab = ?').get(t).headers_json), ue = {}, zero = { text: '', string: '', number: 0, bool: false, list: [], ref: null };
+  const fill = (id, x, v) => { const u = toUnreal(x, v); (ue[id] = ue[id] || {})[x.prop] = u !== undefined && u.bad === undefined ? u : x.type === 'enum' ? x.empty || 'X' : zero[x.type]; };
+  for (const a of ['quests', 'steps', 'identities']) for (const [id, r] of J(AREAS[a].table)) for (const x of AREAS[a].fields(r)) fill(AREAS[a].root + ':' + id, x, x.get ? x.get(r) : r[x.key]);
+  for (const a of ['idwidgets', 'idreach', 'idcarto']) for (const c of grid(AREAS[a].grid)) heads(AREAS[a].grid).forEach((h, i) => { const x = AREAS[a].field(h); if (x) fill(AREAS[a].root + ':' + c[0], x, c[i]); });
+  const taskId = (s, i) => s + '_0' + i; for (const [id, r] of J('quest_steps')) ue['step:' + id].tasks = r.tasks.map((t, i) => { const a = /^(\d+)(?:,\s*(.+))?$/.exec(t.events[0].arg) || []; return { id: taskId(id, i), text: i ? t.text : r.title, events: t.events.map(e => e.ev), n: a[1] ? Number(a[1]) : 1, arg: a[2] || '' }; });
+  for (const [id, r] of J('modules')) ue['SMDA_' + id] = { internal_items: ['Radar_A', r.ShieldModule, r.PowerModule, r.HeatModule, r.CargoModule].filter(Boolean) };
+  const lockRow = c => ({ entity: c[0], rarity: c[1].toUpperCase(), unlock_rules: c[2] ? c[2].split(',') : [], lock_rules: c[3] ? c[3].split(',') : [], only_in_stations_i_ds: c[4] ? c[4].split(',') : [], is_always_present_in_stations: c[5] ? c[5].split(',') : [], exclude_from_rolls: c[6] === 'TRUE' });
+  const locks = grid('stationlocks'), cut = locks.findIndex(c => c[0] === 'ITEMS'), real = l => l.filter(c => c[0] && !['ITEMS', 'EntityID'].includes(c[0])).map(lockRow), R = ['SALVAGE', 'COMMON', 'UNCOMMON', 'RARE', 'EPIC', 'MYTHIC', 'LEGENDARY'];
+  const lists = { collectables_rules: real(locks.slice(0, cut)), items_rules: real(locks.slice(cut)), quantity_rules: grid('stationrules').map(c => ({ entity: c[0], ...Object.fromEntries(R.map((r, i) => [r, c[i + 1].split('-').map(Number)])) })) };
+  const me = grid('mainevents'), mh = heads('mainevents'), et = grid('eventtexts'), eh = heads('eventtexts'), qq = v => '"' + String(v).replace(/"/g, '""') + '"', esc = v => v.replace(/\\/g, '\\\\').replace(/"/g, '\\"').replace(/\n/g, '\\n');
+  const table = (h, rows) => [h.join(','), ...rows.map(r => [r[0], ...r.slice(1).map(qq)].join(','))].join('\n') + '\n', pickCols = n => me.map(c => [c[0], ...n.map(k => c[mh.indexOf(k)])]);
+  const T = { signature: { h: ['---', 'Prefix', 'EventId', 'System', 'Multiplicity'], r: pickCols(['Prefix', 'EventId', 'System', 'Multiplicity']) }, rules: { h: ['---', 'EventId', 'MultiplicityType', 'Multiplicity', 'Priority'], r: pickCols(['EventId', 'MultiplicityType', 'Multiplicity', 'Priority']) },
+    texts: { h: ['---', 'Id', 'Text', 'FmodId'], r: et.filter(c => c[eh.indexOf('FMOD ID')]).map(c => { const k = c[eh.indexOf('FMOD ID')]; return [k, c[eh.indexOf('id')], 'NSLOCTEXT("n", "' + k + '", "' + esc(c[eh.indexOf('Text')]) + '")', k]; }) } };
+  const suiOf = {}; for (const c of locks) for (const st of (c[10] || '').split(',')) if (/^SS-/.test(st)) (suiOf[st] = suiOf[st] || new Set()).add('EDA_' + c[0]);
+  for (const [st, set] of Object.entries(suiOf)) ue['sui:DA_SUI_' + st] = { space_station_id: st, unlocked_entities: [...set] };
+  const evId = Object.fromEntries(J('identities').map(([id, r]) => [r.EventID, id]));
+  mcpSync = (p, apply) => {
+    const base = { error: '', written: [], skipped: [], unsaved: [], not_dirty: [] };
+    if (p.what === 'stations') { for (const s of p.set || []) { const l = lists[s.list][s.at]; assert.equal(l.entity, s.who); assert.deepEqual(l[s.key], s.was); l[s.key] = s.value; base.written.push(s.id); } return { ...base, lists }; }
+    if (p.what === 'tables') { for (const s of p.set || []) { const t = T[s.table], r = t.r.find(x => x[0] === s.at), i = t.h.indexOf(s.key); assert.equal(r[i], s.was); r[i] = s.value; base.written.push(s.id); } return { ...base, tables: Object.fromEntries(Object.entries(T).map(([k, t]) => [k, table(t.h, t.r)])) }; }
+    const o = { ...base, rows: {}, names: {}, absent: [], duplicates: [], extra: {}, missing: [] };
+    if (p.all) p.rows = Object.keys(ue).filter(k => k.startsWith(p.all + ':')).map(k => ({ id: k.split(':')[1], root: p.all, asset: k.split(':')[1], props: p.props }));
+    for (const r of p.rows) {
+      const rid = r.id || r.asset; let key = r.root ? r.root + ':' + (r.root === 'identity' ? (ue['identity:' + rid] ? rid : evId[r.find.event]) : r.asset) : r.asset, u = ue[key];
+      if (r.root === 'task') { const st = ue['step:' + r.asset.slice(0, -3)], t = st && st.tasks.find(x => x.id === r.asset); u = t && { get task_text() { return t.text; }, set task_text(v) { t.text = v; } }; }
+      if (!u) { o.absent.push(rid); continue; }
+      o.rows[rid] = Object.fromEntries(r.props.filter(k => u[k] !== undefined).map(k => [k, u[k]]));
+      if (apply) for (const [k, v] of Object.entries(r.set || {})) { assert.deepEqual(r.was[k], u[k]); u[k] = v; o.written.push({ asset: rid, prop: k, value: v }); }
+    }
+    return JSON.parse(JSON.stringify(o));
+  };
+  const prev = async a => { const r = await api('POST', '/api/unreal-data/preview', { areas: [a] }, AUTH); assert.equal(r.status, 200, a + JSON.stringify(r.json).slice(0, 300)); return r.json; }, apply = async b => (await api('POST', '/api/unreal-data/apply', b, AUTH)).json;
+  const min = d => d.map(({ kind, id, key, was }) => ({ kind, id, key, was }));
+  try {
+    for (const a of ['quests', 'steps', 'bodies', 'identities', 'idwidgets', 'idreach', 'idcarto', 'stations', 'sui', 'events']) { const d = await prev(a); assert.deepEqual([a, d.diffs.slice(0, 3), d.invalid.slice(0, 3), d.absent.slice(0, 3)], [a, [], [], []]); assert.ok(d.compared, a); }
+    // presi da Unreal
+    const I = J('identities').find(([, r]) => r.Faction === 'GOLD')[0];
+    ue['quest:SY01Q10'].rewards = ['CR_7000', 'BLPU_SBDY06-Blade']; ue['quest:SY01Q10'].title = 'Nuovo'; ue['step:SY00Q01_A'].on_complete_actions = ['MSOE_X\r', ' ']; ue['step:SY00Q01_A'].tasks[0].events = ['EV_NEW']; ue['identity:' + I].faction = 'FACTION_AGGRESSIVECREATURE';
+    ue.SMDA_BODY02_ = 0; ue['SMDA_BODY02-Dragon'].internal_items = ['ShieldGen_Tier0', 'PowPlan_Tier2', 'HeatSink_Tier1', 'InternalCargo_M']; lists.items_rules.find(x => x.entity === 'BODY01-Spartan').unlock_rules = ['EV_MINING']; ue['sui:DA_SUI_SS-Crystal'].unlocked_entities.push('EDA_BODY01-Spartan'); T.signature.r[0][4] = T.rules.r[0][3] = '3'; T.texts.r[0][2] = 'NSLOCTEXT("n", "k", "Ciao \\"tu\\"")';
+    const seen = {}; for (const a of ['quests', 'steps', 'identities', 'bodies', 'stations', 'sui', 'events']) { const d = await prev(a); seen[a] = d.diffs.map(x => x.key).sort(); assert.ok(d.diffs.every(x => x.side === 'unreal' && x.canTake), a + JSON.stringify(d.diffs)); const r = await apply({ take: min(d.diffs) }); assert.deepEqual([a, r.taken.length, r.skipped], [a, d.diffs.length, []]); assert.deepEqual((await prev(a)).diffs, [], a); }
+    assert.deepEqual(seen, { quests: ['rewards', 'title'], steps: ['onComplete', 'tasks'], identities: ['Faction'], bodies: ['ShieldModule'], stations: ['UnlockRules'], sui: ['BODY01-Spartan'], events: ['Multiplicity', 'RuleMultiplicity', 'Text'] });
+    const j = (t, id) => JSON.parse(ro.prepare('SELECT current_json j FROM ' + t + ' WHERE id = ?').get(id).j);
+    assert.deepEqual([j('quests', 'SY01Q10').blueprintRewards, j('quests', 'SY01Q10').credits, j('quest_steps', 'SY00Q01_A').onComplete, j('quest_steps', 'SY00Q01_A').tasks[0].events, j('identities', I).Faction, j('modules', 'BODY02-Dragon').Shield, j('modules_sheet', 'BODY02-Dragon').Shield], [['SBDY06-Blade'], 7000, ['MSOE_X'], [{ ev: 'EV_NEW', arg: '' }], 'CREATURE_AGGRESSIVE', 6000, '6000']);
+    assert.equal(grid('stationlocks').find(c => c[0] === 'BODY01-Spartan')[10], 'SS-Crystal');
+    // inviati a Unreal
+    await api('PUT', '/api/quests/SY01Q10', { fields: { credits: 10, level: 3 } }, AUTH); await api('PUT', '/api/quest-steps/SY00Q01_A', { fields: { title: 'Avanti' } }, AUTH);
+    ro.prepare("UPDATE grid_rows SET cells_json = ? WHERE tab = 'mainevents' AND row_no = (SELECT MIN(row_no) FROM grid_rows WHERE tab = 'mainevents')").run(JSON.stringify(me[0].map((v, i) => (mh[i] === 'Multiplicity' ? '9' : v))));
+    for (const a of ['quests', 'steps', 'events']) { const d = (await prev(a)).diffs; assert.ok(d.length && d.some(x => x.canSend), a); const r = await apply({ send: min(d.filter(x => x.canSend)) }); assert.deepEqual(r.skipped, []); }
+    assert.deepEqual([ue['quest:SY01Q10'].rewards, ue['quest:SY01Q10'].suggested_level, ue['step:SY00Q01_A'].tasks[0].text, T.signature.r[0][4], T.rules.r[0][3]], [['CR_10', 'BLPU_SBDY06-Blade'], 3, 'Avanti', '9', '9']);
+    // obiettivi e item interni: dall'app non si inviano
+    ue['step:SY00Q01_A'].tasks[0].events = ['EV_ALTRO']; const t = (await prev('steps')).diffs; assert.deepEqual([t.length, t[0].canSend], [1, false]); assert.equal((await apply({ send: min(t) })).skipped.length, 1);
+    const L = await prev('loc'); assert.ok(L.compared > 1000, L.compared + ' ' + L.absent.length + JSON.stringify(L.absent.slice(0, 3))); assert.ok(L.diffs.some(x => x.id === 'quest|SY00Q01_A_0' && x.unreal === 'Avanti'), JSON.stringify(L.diffs.slice(0, 3)));
+    await apply({ take: min(L.diffs.filter(x => x.id === 'quest|SY00Q01_A_0')) }); assert.equal(grid('quest').find(c => c[0] === 'SY00Q01_A_0')[2], 'Avanti');
+  } finally { mcpSync = null; ro.close(); await stopServer(); await startServer(); }
 });

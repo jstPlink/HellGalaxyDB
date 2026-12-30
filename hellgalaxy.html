@@ -557,6 +557,7 @@
   .top-actions > .btn:disabled{ opacity:.5; cursor:default; }
   .top-actions{ justify-content:flex-end; }
   .top-actions > #userBtn{ margin-left:36px; }
+  .ue-wrap{ white-space:normal; overflow-wrap:anywhere; max-width:300px; }
   /* Leggi Unreal e Scrivi Unreal: verdi in entrambi i temi */
   .top-actions > .btn.go, html[data-theme="sheets"] .top-actions > .btn.go{ background:#188038; border-color:#137333; color:#fff; }
   .top-actions > .btn.go:hover, html[data-theme="sheets"] .top-actions > .btn.go:hover{ background:#137333; border-color:#0d5c28; color:#fff; }
@@ -639,7 +640,7 @@
       <button class="btn" id="historyBtn" title="Cronologia delle modifiche: chi ha cambiato cosa e quando, con il valore prima e dopo">Cronologia</button>
       <span class="dirty-pill" id="dirtyPill"><span class="dot"></span><span id="dirtyLabel">Nessuna modifica</span></span>
       <button class="btn go" id="syncUnrealBtn" title="Legge Unreal (sola lettura) e mostra le discrepanze tra l'app e il progetto. Parte da solo al login.">Leggi Unreal</button>
-      <button class="btn go" id="projUpdBtn" title="Confronta Entities, Modules, Items e Cargo/Loot con Unreal e invia solo i valori che scegli. In Unreal restano da salvare.">Scrivi Unreal</button>
+      <button class="btn go" id="projUpdBtn" title="Confronta i dati del gioco con Unreal, una sezione alla volta, e invia solo i valori che scegli. In Unreal restano da salvare.">Scrivi Unreal</button>
           <button class="btn" id="userBtn" onclick="hgSwitchUser()" title="Utente attuale: clic per cambiare utente"><span id="userLabel"></span></button>
 </div>
   </header>

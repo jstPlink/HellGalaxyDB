@@ -215,6 +215,7 @@ module.exports = function createGridHandler({ db, sendJson, readJsonBody, SheetE
     return true;
   };
   handle.setEnglishByKey = setEnglishByKey;
+  handle.setCell = setCell;
   return handle;
 };
 module.exports.parseGrid = parseGrid;
