@@ -11,7 +11,7 @@
 //   POST   /api/new-enemies/reset-all
 //   DELETE /api/new-enemies/:id            solo per i nemici aggiunti dall'app
 //   GET    /api/projectile-damage          data/projectile_damage.json, sola lettura (scheda Danno proiettili)
-//   GET    /api/new-enemy-sheets           data/new_weapons.json (pagina Weapons) e data/new_pawns.json (suggerimenti della pagina Pawns), sola lettura
+//   GET    /api/new-enemy-sheets           data/new_weapons.json (pagina Weapons) data/new_pawns.json (suggerimenti della pagina Pawns) e data/loot.json (pagina Bottino), sola lettura
 //   GET    /api/combat-styles              {styles, styleParams, commonParams, items, originals} (pagina Combat Styles)
 //   PUT    /api/combat-styles/:id          {fields}     id = Aggressive, HitAndRun, Ranged o Common (valori comuni a tutti i pawn)
 //   POST   /api/combat-styles/:id/revert e /api/combat-styles/reset-all
@@ -27,9 +27,9 @@ const path = require('path');
 const JSON_PATH = path.join(__dirname, '..', 'data', 'new_enemies.json');
 const NAME_RE = /^[A-Za-z0-9_]{1,80}$/;
 const FACTIONS = ['NONE', 'GOLD', 'IRON', 'PIRATES', 'EMPIRE', 'LEXON', 'GHOST', 'GOLDTRAITOR', 'IRONTRAITOR', 'MAA_LAXMI', 'EMPIRETRAINING', 'GENERALALLY', 'GENERALENEMY', 'AGGRESSIVECREATURE', 'TITANAGGRESSIVE'].map(f => 'FACTION_' + f);
-// Fazione come si scrive nel nome -> valore del C++ (HS_Factions). Batiki = pirati, Enemy ed EWas = GENERALENEMY (EWas è un gruppo a sé, solo nell'app). Creature e fantasmi non hanno fazione: il valore del C++ resta nei dati, senza mostrarlo.
+// Fazione come si scrive nel nome -> valore del C++ (HS_Factions). Batiki = pirati. EWas ed EmpireTutorial non sono fazioni: sono gruppi di navi della fazione Enemy, usabili nel nome. Creature e fantasmi non hanno fazione: il valore del C++ resta nei dati, senza mostrarlo.
 const NAME_FACTIONS = { Gold: 'GOLD', Iron: 'IRON', Batiki: 'PIRATES', Empire: 'EMPIRE', Lexon: 'LEXON', GoldTraitor: 'GOLDTRAITOR', IronTraitor: 'IRONTRAITOR', MaaLaxmi: 'MAA_LAXMI',
-  EmpireTutorial: 'EMPIRETRAINING', GeneralAlly: 'GENERALALLY', Enemy: 'GENERALENEMY', EWas: 'GENERALENEMY' };
+  EmpireTutorial: 'GENERALENEMY', GeneralAlly: 'GENERALALLY', Enemy: 'GENERALENEMY', EWas: 'GENERALENEMY' };
 for (const k of Object.keys(NAME_FACTIONS)) NAME_FACTIONS[k] = 'FACTION_' + NAME_FACTIONS[k];
 // Scelte dei campi a elenco: { campo: { chiave del C++: nome mostrato } }.
 const OPTIONS = JSON.parse(fs.readFileSync(path.join(__dirname, '..', 'data', 'new_enemy_options.json'), 'utf8'));
@@ -98,6 +98,7 @@ const FIELDS = [
     { key: 'DashDamageFraction', label: 'Vita persa', group: 'Scatto', min: 0, max: 1, pct: true, def: 0, help: 'Parte della vita persa che fa partire lo scatto' },
     { key: 'DashSpeed', label: 'Velocità (cm/s)', group: 'Scatto', min: 0, nullable: true, def: null },
     { key: 'DashWeapon', label: 'Arma', group: 'Scatto', ...withNone('MainWeapon'), def: 'None' },
+    { key: 'AttackPause', label: 'Pausa (s)', group: 'Attacchi speciali', min: 0, def: 1, help: 'Tempo minimo fra la fine di un attacco e il successivo, di qualsiasi tipo' },
     { key: 'SpecialAttacks', label: 'Attacchi speciali', group: 'Attacchi speciali', attacks: true, def: [] },
   ]),
   ...only(['GH'], [
@@ -113,11 +114,19 @@ const FIELDS = [
     { key: 'VisibleTime', label: 'Visibile (s)', group: 'Visibilità', min: 0, def: 3, help: 'Si alterna con Invisibile, con una variazione del 20%' },
     { key: 'InvisibleTime', label: 'Invisibile (s)', group: 'Visibilità', min: 0, def: 2 },
     { key: 'HitVisibleTime', label: 'Dopo un colpo (s)', group: 'Visibilità', min: 0, def: 1, help: 'Quanto resta visibile dopo un colpo ricevuto' },
+    { key: 'HiddenOpacity', label: 'Opacità da nascosto', group: 'Visibilità', min: 0, max: 1, pct: true, def: 0, help: '0% = sparisce del tutto. In Unreal sta nel Blueprint, non nel Data Asset' },
   ]),
   ...only(ALL, [
     { key: 'MaxSpeed', label: 'Velocità (cm/s)', group: 'Movimento', min: 1, def: 1800 },
     { key: 'TurnRate', label: 'Virata (gradi/s)', group: 'Movimento', min: 1, def: 60 },
     { key: 'CombatStyle', label: 'Stile di combattimento', group: 'Movimento', ...pick('CombatStyle'), def: 'Aggressive' },
+    { key: 'AttackFrequency', label: 'Frequenza attacchi', group: 'Movimento', min: 0.25, max: 4, def: 1, help: '1 = come lo stile. Più alta = passaggi più lunghi e vicini, pause più brevi. Non cambia i colpi al secondo e non conta nella Minaccia' },
+    { key: 'bRepeatPasses', label: 'Ripete i passaggi', group: 'Movimento', bool: true, def: false, help: 'sì = durante un attacco ogni pawn torna da solo per un altro passaggio. no = decide lo stile' },
+  ]),
+  ...only(['RD'], [{ key: 'RetreatScale', label: 'Allontanamento', group: 'Movimento', min: 0.2, max: 3, def: 1, help: 'Moltiplica Allontanamento delle navi in Combat Styles. Più basso = resta più vicino fra due attacchi' }]),
+  ...only(ALL, [
+    { key: 'FormationSpacing', label: 'Distanza in formazione (cm)', group: 'Gruppo', min: 0, zero: 'comune', def: 0, help: '0 = quella dello stile o dei valori comuni, in Combat Styles' },
+    { key: 'SpawnDistance', label: 'Distanza di comparsa (cm)', group: 'Gruppo', min: 0, pair: true, zero: 'comune', def: [0, 0], help: 'Minima e massima dal giocatore. 0 - 0 = quella comune, in Combat Styles' },
   ]),
   ...only(['RD'], sound('Suono del motore')),
   ...only(['CR', 'GH'], sound('Suono del corpo')),
@@ -153,6 +162,7 @@ function problem(f, v) {
     for (const a of v) { const p = !a || typeof a !== 'object' || Object.keys(a).some(k => !ATTACK_FIELDS.some(x => x.key === k)) ? 'attacco non valido' : styleProblem(ATTACK_FIELDS, a); if (p) return `${f.label}: ${p}`; }
     return '';
   }
+  if (f.pair) return styleProblem([f], { [f.key]: v });
   if (f.text) return typeof v === 'string' && v.length <= f.max ? '' : `${f.label}: testo di al massimo ${f.max} caratteri`;
   if (f.bool) return typeof v === 'boolean' ? '' : `${f.label}: serve sì o no`;
   if (f.options) return f.options.includes(v) ? '' : `${f.label}: valore non in elenco`;
@@ -250,6 +260,17 @@ function readSheet(name, dir = path.dirname(JSON_PATH)) {
   return d;
 }
 
+// Contenuto delle regole del bottino, letto da Unreal: chance = probabilità che lasci qualcosa, drops = voci possibili (ne cade una).
+function readLoot(file = path.join(path.dirname(JSON_PATH), 'loot.json')) {
+  if (!fs.existsSync(file)) return { source: '', rules: [] };
+  const d = JSON.parse(fs.readFileSync(file, 'utf8')), prob = v => typeof v === 'number' && v >= 0 && v <= 1;
+  for (const r of d.rules) {
+    if (r.id === 'None' || !OPTIONS.LootRule[r.id]) throw new Error(`data/loot.json: regola ${r.id} assente da new_enemy_options.json`);
+    if (!prob(r.chance) || !r.drops.length || r.drops.some(x => !x.item || !x.name || !prob(x.chance) || !(x.min >= 0) || !(x.max >= x.min))) throw new Error(`data/loot.json, ${r.id}: valori non validi`);
+  }
+  return d;
+}
+
 // ---- Stili di combattimento: una riga per stile, più Common per i valori comuni. Un valore è un numero o, con pair, [minimo, massimo]. ----
 const STYLES_PATH = path.join(__dirname, '..', 'data', 'combat_styles.json');
 const same = (a, b) => JSON.stringify(a) === JSON.stringify(b);
@@ -258,7 +279,7 @@ function styleProblem(params, row) {
   for (const p of params) {
     const v = row[p.key], list = p.pair ? v : [v];
     if (p.pair && (!Array.isArray(v) || v.length !== 2)) return `${p.label}: servono due numeri, minimo e massimo`;
-    for (const n of list) { const e = problem(p, n); if (e) return e; }
+    for (const n of list) { const e = problem({ ...p, pair: false }, n); if (e) return e; }
     if (p.pair && v[0] > v[1]) return `${p.label}: il primo numero supera il secondo`;
   }
   return row.PassDistance !== undefined && row.PassDistance >= row.AttackDistance ? 'la distanza di passaggio deve restare sotto la distanza di attacco' : '';
@@ -308,6 +329,8 @@ function migrateFactions(db, file = FACTIONS_PATH) {
     for (const k of FACTION_EDIT) if (!same(cur[k], orig[k])) next[k] = cur[k];
     db.prepare('UPDATE factions SET current_json = ?, original_json = ? WHERE id = ?').run(JSON.stringify(next), json, r.id);
   }
+  // tolte dalla fonte (E-Was non è una fazione): via anche dal database
+  for (const { id } of db.prepare('SELECT id FROM factions').all()) if (!rows.some(r => r.id === id)) db.prepare('DELETE FROM factions WHERE id = ?').run(id);
   return rows.map(r => r.id);
 }
 
@@ -371,7 +394,7 @@ function create({ db, sendJson, readJsonBody }) {
   return async function handle(req, res, urlPath) {
     const base = '/api/new-enemies';
     if (urlPath === '/api/projectile-damage' && req.method === 'GET') { sendJson(res, 200, readDamage()); return true; }
-    if (urlPath === '/api/new-enemy-sheets' && req.method === 'GET') { sendJson(res, 200, { weapons: readSheet('new_weapons'), pawns: readSheet('new_pawns') }); return true; }
+    if (urlPath === '/api/new-enemy-sheets' && req.method === 'GET') { sendJson(res, 200, { weapons: readSheet('new_weapons'), pawns: readSheet('new_pawns'), loot: readLoot() }); return true; }
     if (/^\/api\/combat-styles(\/|$)/.test(urlPath)) return handleStyles(req, res, urlPath);
     if (/^\/api\/factions(\/|$)/.test(urlPath)) return handleFactions(req, res, urlPath);
     if (urlPath === base && req.method === 'GET') return done(res);
@@ -414,4 +437,4 @@ function create({ db, sendJson, readJsonBody }) {
   };
 }
 
-module.exports = { create, migrate, check, nameFaction, nameProblem, kindOf, fieldsOf, FIELDS, ATTACK_FIELDS, JSON_PATH, readDamage, readSheet, migrateStyles, migrateFactions, factionProblem, styleProblem, OPTIONS };
+module.exports = { create, migrate, check, nameFaction, nameProblem, kindOf, fieldsOf, FIELDS, ATTACK_FIELDS, JSON_PATH, readDamage, readSheet, readLoot, migrateStyles, migrateFactions, factionProblem, styleProblem, OPTIONS };

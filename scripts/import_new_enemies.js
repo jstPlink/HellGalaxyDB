@@ -1,6 +1,6 @@
 // Aggiorna i dati di Pawns, Weapons e Combat Styles (sotto New Enemies) dai file letti nell'Editor Unreal.
 //   node scripts/import_new_enemies.js "<cartella con armi.json, pawn.json e stili.json>"
-// Scrive data/new_enemies.json, new_weapons.json, new_pawns.json e combat_styles.json; un file mancante nella cartella non cambia nulla.
+// Scrive data/new_enemies.json, new_weapons.json, new_pawns.json, loot.json e combat_styles.json; un file mancante nella cartella non cambia nulla.
 // Per aggiungere un pawn basta quindi rifare la lettura e lanciare lo script. Le chiavi nuove di armi, suoni, scie e bottino
 // vanno prima in data/new_enemy_options.json. I pawn con setAside restano fuori. Nome, replaces e previous già scritti si conservano.
 // Strumento da usare sul PC: non serve nel contenitore Docker.
@@ -55,6 +55,16 @@ function pawnsSheet(src) {
   return { source: 'Blueprint e Data Asset dei pawn, letti da Unreal', fields, items };
 }
 
+// Contenuto delle regole del bottino usate dai pawn (pagina Bottino). names = ID entità -> nome del foglio ENTITIES.
+function lootFile(src, names = {}) {
+  const rules = new Map();
+  for (const { loot } of src.pawns) if (loot && loot.rule && !rules.has(base(loot.rule))) rules.set(base(loot.rule), { id: base(loot.rule), chance: loot.dropChance, drops: loot.drops.map(d => {
+    const item = base(d.loot).replace(/^BP_ACS_(Loot_)?/, '');
+    return { item, name: names[item] || item.replace(/^COL-/, '').replace(/_NG_/, ' ').replace(/([a-z])([A-Z])/g, '$1 $2'), chance: d.chance, min: Math.min(...d.amount), max: Math.max(...d.amount) };
+  }) });
+  return { source: 'Regole DA_CR_* in 4_LVLPRESETS/CollectablesRules, lette da Unreal', rules: [...rules.values()].sort((a, b) => a.id.localeCompare(b.id)) };
+}
+
 // Spiegazioni riscritte per l'app (un pawn può essere un raider o una creatura, anche alleato); senza voce qui vale il testo di stili.json.
 const TEXTS = {
   AttackDistance: 'A questa distanza dal bersaglio la squadriglia apre la formazione e attacca. Più alta = attacca da più lontano.',
@@ -77,6 +87,7 @@ const TEXTS = {
   FireRange: 'Distanza massima a cui spara con l\'arma principale.',
   FireConeAngle: 'Può sparare solo se il bersaglio è entro questo angolo dal muso.',
   MaxSpreadAngle: 'Errore di mira con precisione 0. Con precisione 100% l\'errore è zero.',
+  ShipRetreatScale: ['Allontanamento delle navi', 'Quanto le navi si allontanano dal bersaglio fra due attacchi. Più basso = restano più vicine.'],
   FormationSpacing: 'Distanza fra i pawn della stessa formazione.',
   EngageRange: 'I pawn attaccano il giocatore entro questa distanza.',
   SpawnDistance: 'I pawn compaiono fra queste due distanze dal giocatore, mai più vicino della prima.',
@@ -94,8 +105,9 @@ function stylesFile(src) {
   };
 }
 
-const snake = k => k.replace(/([a-z])([A-Z])/g, '$1_$2').toLowerCase(); // nome del C++ -> chiave di pawn.json
+const snake = k => k.replace(/^b(?=[A-Z])/, '').replace(/([a-z])([A-Z])/g, '$1_$2').toLowerCase(); // nome del C++ -> chiave di pawn.json
 const attack = a => Object.fromEntries(ATTACK_FIELDS.map(f => [f.key, a[snake(f.key)]]));
+const LATER = ['AttackFrequency', 'bRepeatPasses', 'RetreatScale', 'FormationSpacing', 'SpawnDistance', 'AttackPause', 'HiddenOpacity']; // campi della v0.2.28: le letture più vecchie non li hanno
 const NOT_STATS = ['Name', 'Faction', 'bAlwaysHostileToPlayer', 'BodyType', 'SpecialAttacks', 'RocketWeapon', 'CombatStyle', 'EngineSound', 'EngineVolume', 'EngineSoundDistance', 'TrailEffect', 'LootRule'];
 // Righe di data/new_enemies.json: i pawn letti sostituiscono i propri valori, le righe non lette restano come sono.
 function enemyRows(src, styles, prev, oldIds, warn = () => {}) {
@@ -103,12 +115,14 @@ function enemyRows(src, styles, prev, oldIds, warn = () => {}) {
   for (const p of src.pawns.filter(x => !x.setAside)) {
     const old = rows.get(p.id) || {}, replaced = String(p.deathEvent || '').replace(/^DE_/, '');
     const r = { id: p.id, ...(old.previous ? { previous: old.previous } : {}), Name: old.Name === undefined ? p.markerName || '' : old.Name };
-    const replaces = old.replaces || (oldIds.has(replaced) ? replaced : ''); if (replaces) r.replaces = replaces;
+    const missing = [], replaces = old.replaces || (oldIds.has(replaced) ? replaced : ''); if (replaces) r.replaces = replaces;
     // i valori di combattimento del tipo di pawn, con i nomi del C++; gli altri campi sono letti sotto
     for (const f of fieldsOf(p.id)) if (!NOT_STATS.includes(f.key)) {
-      r[f.key] = p.stats[snake(f.key)]; if (r[f.key] === undefined) throw new Error(`${p.id}: manca ${snake(f.key)}`);
+      r[f.key] = p.stats[snake(f.key)]; if (r[f.key] === undefined && LATER.includes(f.key)) { r[f.key] = old[f.key] === undefined ? f.def : old[f.key]; missing.push(snake(f.key)); }
+      if (r[f.key] === undefined) throw new Error(`${p.id}: manca ${snake(f.key)}`);
       if (f.options && r[f.key] === null) r[f.key] = 'None';
     }
+    if (missing.length) warn(`${p.id}: in pawn.json mancano ${missing.join(', ')}, tenuti i valori di prima`);
     const kind = kindOf(p.id); if (kind !== 'RD') r.BodyType = p.bodyType; if (kind === 'CR') r.SpecialAttacks = (p.specialAttacks || []).map(attack);
     r.Faction = p.faction; if (nameFaction(p.id) && nameFaction(p.id) !== p.faction) warn(`${p.id}: in Unreal la fazione è ${p.faction}, diversa da quella del nome`);
     r.bAlwaysHostileToPlayer = p.alwaysHostileToPlayer === undefined ? old.bAlwaysHostileToPlayer : p.alwaysHostileToPlayer;
@@ -133,10 +147,12 @@ function run(dir) {
   if (stili) write('combat_styles.json', stylesFile(stili));
   if (pawn) {
     write('new_pawns.json', pawnsSheet(pawn));
+    const ent = fs.readFileSync(path.join(DATA, 'HS - Entity - ENTITIES.csv'), 'utf8').split(/\r?\n/).map(l => l.split(',')).filter(c => /^COL-/.test(c[0]));
+    write('loot.json', lootFile(pawn, Object.fromEntries(ent.map(c => [c[0], c[1]]))));
     const cur = JSON.parse(fs.readFileSync(path.join(DATA, 'new_enemies.json'), 'utf8')), old = new Set(JSON.parse(fs.readFileSync(path.join(DATA, 'enemies.json'), 'utf8')).enemies.map(e => e.id));
     write('new_enemies.json', { source: cur.source, enemies: enemyRows(pawn, (stili || {}).pawns || {}, cur.enemies, old, m => console.warn('ATTENZIONE ' + m)) });
   }
 }
 
-module.exports = { weaponsSheet, pawnsSheet, stylesFile, enemyRows };
+module.exports = { weaponsSheet, pawnsSheet, lootFile, stylesFile, enemyRows };
 if (require.main === module) { if (!process.argv[2]) { console.error('Uso: node scripts/import_new_enemies.js "<cartella>"'); process.exit(1); } run(process.argv[2]); }

@@ -671,6 +671,7 @@
   <section class="panel" id="panel-neweapons" hidden></section>
   <section class="panel" id="panel-neabilities" hidden></section>
   <section class="panel" id="panel-nefactions" hidden></section>
+  <section class="panel" id="panel-neloot" hidden></section>
   <section class="panel" id="panel-nestyles" hidden></section>
   <section class="panel" id="panel-projdamage" hidden></section>
   <section class="panel" id="panel-stations" hidden>
@@ -1219,7 +1220,7 @@ const GROUPS = [
     {id:'d_stations', label:'Stations', pages:[{id:'dbstations',label:'Stations'}]},
     {id:'d_quest', label:'Quest', pages:[{id:'quest',label:'Elenco'},{id:'questgraph',label:'Grafo'},{id:'queststeps',label:'Passi'},{id:'questcheck',label:'Da controllare'}]},
     {id:'d_enemies', label:'Enemies', temp:true, pages:[{id:'enemies',label:'Nemici'},{id:'enemyarch',label:'Archetipi'},{id:'enemyweapons',label:'Armi'},{id:'enemycalc',label:'Calcolatore'}]},
-    {id:'d_newenemies', label:'New Enemies', temp:true, pages:[{id:'newenemies',label:'Pawns'},{id:'neweapons',label:'Weapons'},{id:'neabilities',label:'Abilities'},{id:'nestyles',label:'Combat Styles'},{id:'nefactions',label:'Fazioni'},{id:'projdamage',label:'Danno proiettili'}]},
+    {id:'d_newenemies', label:'New Enemies', temp:true, pages:[{id:'newenemies',label:'Pawns'},{id:'neweapons',label:'Weapons'},{id:'neabilities',label:'Abilities'},{id:'nestyles',label:'Combat Styles'},{id:'nefactions',label:'Fazioni'},{id:'neloot',label:'Bottino'},{id:'projdamage',label:'Danno proiettili'}]},
     {id:'d_outpost', label:'Outpost Conquest', pages:[{id:'outpost',label:'Catene di eventi'},{id:'outpostroles',label:'Ruoli delle identities'}]},
     {id:'d_identities', label:'Identities', temp:true, pages:[{id:'identities',label:'Identities'}]},
     {id:'d_events', label:'Events', gap:true, pages:[{id:'dbevents',label:'Tipi di evento'},{id:'dbevents_used',label:'Eventi delle quest'},{id:'dbevents_actions',label:'Azioni dei passi'}]},
@@ -1233,7 +1234,7 @@ const GROUPS = [
     {id:'s_identities', label:'IDENTITIES', pages:[{id:'ids_base',label:'IdentitiesBase'},{id:'ids_zone',label:'IdentitiesZone'},{id:'ids_npc',label:'IdentitiesNPC'},{id:'ids_widgets',label:'IdentityWidgets'},{id:'ids_reach',label:'ReachPointBehaviour'},{id:'ids_carto',label:'CartographyRule'}]},
   ]},
 ];
-const PANEL_IDS = ['dbmodules','outpost','outpostroles','dbevents','dbevents_used','dbevents_actions','questgraph','queststeps','questcheck','enemyarch','enemyweapons','enemycalc','newenemies','neweapons','neabilities','nestyles','nefactions','projdamage','dbstations','dbloc_stations','dbloc_modules','quest','stations','enemies','identities','entitysheet','modsheet','cargosheet','itemssheet','loc_identities','loc_entities','loc_quest','loc_eventsaudio','evt_mainevents','evt_eventtexts','stn_locks','stn_rules','ids_base','ids_zone','ids_npc','ids_widgets','ids_reach','ids_carto','settings'];
+const PANEL_IDS = ['dbmodules','outpost','outpostroles','dbevents','dbevents_used','dbevents_actions','questgraph','queststeps','questcheck','enemyarch','enemyweapons','enemycalc','newenemies','neweapons','neabilities','nestyles','nefactions','neloot','projdamage','dbstations','dbloc_stations','dbloc_modules','quest','stations','enemies','identities','entitysheet','modsheet','cargosheet','itemssheet','loc_identities','loc_entities','loc_quest','loc_eventsaudio','evt_mainevents','evt_eventtexts','stn_locks','stn_rules','ids_base','ids_zone','ids_npc','ids_widgets','ids_reach','ids_carto','settings'];
 const lastPage = {};
 GROUPS.forEach(g => { if(g.children) g.pages = g.children.flatMap(c => c.pages); });
 function childOf(g, pageId){ return g && g.children && g.children.find(c => c.pages.some(p => p.id === pageId)); }
@@ -3087,9 +3088,10 @@ function renderEnemyThreatChart(list = enemyFilteredList(), svgId = 'enemyThreat
   svg.style.display = '';
 
   const usedClasses = Array.from(new Set(rows.map(r => r.weaponClass)));
-  // Pawns: colore e icona della fazione (chartName, chartColor, chartIcon); Enemies: classe dell'arma
-  if(rows[0].chartName) legend.innerHTML = [...new Map(rows.map(r => [r.chartName, r])).values()].map(r => `<div class="lg-item">${r.chartIcon || `<span class="lg-sw" style="background:${r.chartColor}"></span>`}${escapeHtml(r.chartName)}</div>`).join('');
-  else legend.innerHTML = usedClasses.map(c => `<div class="lg-item"><span class="lg-sw" style="background:${CLASS_COLOR[c]||'var(--text-faint)'}"></span>${escapeHtml(c)}</div>`).join('');
+  legend.innerHTML = usedClasses.map(c => `<div class="lg-item"><span class="lg-sw" style="background:${CLASS_COLOR[c]||'var(--text-faint)'}"></span>${escapeHtml(c)}</div>`).join('');
+  // Pawns: sotto ogni barra una tacca con il colore della fazione (tickColor, assente per chi non ha fazione)
+  const ticked = [...new Map(rows.filter(r => r.tickColor).map(r => [r.chartName, r])).values()], tickH = ticked.length ? 6 : 0;
+  if(tickH) legend.innerHTML += '<div class="lg-item" style="flex-basis:100%;height:0"></div><span class="qe-dim" style="font-size:11px">Tacca in basso, fazione:</span>' + ticked.map(r => `<div class="lg-item"><span class="lg-sw" style="background:${r.tickColor};height:${tickH}px"></span>${escapeHtml(r.chartName)}</div>`).join('');
 
   const dataMax = Math.max(...rows.map(r => r.threatIndex));
   const chartMax = dataMax > 0 ? dataMax : 1;
@@ -3097,7 +3099,7 @@ function renderEnemyThreatChart(list = enemyFilteredList(), svgId = 'enemyThreat
   const LABEL_SPEC = { 0: {pad:34, len:9}, 45: {pad:92, len:17}, 90: {pad:146, len:24} }[angle];
   const barW = 16, gap = 8, plotH = 190, axisW = 52, topPad = 26;
   const width = axisW + rows.length * (barW + gap) + gap;
-  const height = topPad + plotH + LABEL_SPEC.pad;
+  const height = topPad + plotH + LABEL_SPEC.pad + tickH;
   svg.setAttribute('viewBox', `0 0 ${width} ${height}`);
   svg.setAttribute('width', width);
   svg.setAttribute('height', height);
@@ -3119,10 +3121,11 @@ function renderEnemyThreatChart(list = enemyFilteredList(), svgId = 'enemyThreat
     const h = (r.threatIndex/chartMax) * plotH;
     const x = axisW + gap + i*(barW+gap);
     const y = topPad + plotH - h;
-    const color = r.chartColor || CLASS_COLOR[r.weaponClass] || 'var(--text-faint)';
+    const color = CLASS_COLOR[r.weaponClass] || 'var(--text-faint)';
     const path = roundedTopBarPath(x, y, barW, h, 3);
     parts.push(`<path class="chart-bar enemy-bar" data-idx="${i}" d="${path}" fill="${color}" ${r.isBoss ? 'stroke="var(--danger)" stroke-width="1.5"' : ''}></path>`);
-    const cx = x + barW/2, baseY = topPad + plotH;
+    if(r.tickColor) parts.push(`<rect class="faction-tick" x="${x}" y="${topPad+plotH+2}" width="${barW}" height="${tickH}" rx="1" fill="${r.tickColor}"/>`);
+    const cx = x + barW/2, baseY = topPad + plotH + tickH;
     const nameLabel = escapeHtml(truncate(r.id.replace(/^EN-|^KO-/,''), LABEL_SPEC.len));
     if(angle === 0){
       parts.push(`<text x="${cx}" y="${baseY+13}" text-anchor="middle" font-size="9" fill="var(--text-faint)" font-family="IBM Plex Sans, sans-serif">${nameLabel}</text>`);
@@ -3137,7 +3140,7 @@ function renderEnemyThreatChart(list = enemyFilteredList(), svgId = 'enemyThreat
   svg.querySelectorAll('.enemy-bar').forEach(el => {
     const r = rows[Number(el.dataset.idx)];
     const show = (x,y) => {
-      tooltip.innerHTML = `<div class="tt-val">${r.threatIndex.toLocaleString('it-IT')} minaccia</div><div class="tt-name">${escapeHtml(r.id)}${r.isBoss?' · BOSS':''}</div><div class="tt-rarity">${escapeHtml(r.weaponClass)} · EHP ${r.ehp.toLocaleString('it-IT')} · DPS ${Math.round(r.dps)}</div>`;
+      tooltip.innerHTML = `<div class="tt-val">${r.threatIndex.toLocaleString('it-IT')} minaccia</div><div class="tt-name">${escapeHtml(r.id)}${r.isBoss?' · BOSS':''}</div><div class="tt-rarity">${escapeHtml(r.weaponClass)}${r.tickColor ? ' · ' + escapeHtml(r.chartName) : ''} · EHP ${r.ehp.toLocaleString('it-IT')} · DPS ${Math.round(r.dps)}</div>`;
       tooltip.style.left = x+'px'; tooltip.style.top = (y-12)+'px'; tooltip.classList.add('show');
     };
     el.addEventListener('pointerenter', e => show(e.clientX, e.clientY));

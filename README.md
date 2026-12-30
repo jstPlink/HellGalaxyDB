@@ -172,6 +172,14 @@ Sul PC dove lavori con l'Editor Unreal: nell'app clic su **"Agente: non connesso
 - **Controlli**: segnala valori fuori elenco, chiavi mancanti e righe orfane (sola lettura).
 - Gli indirizzi dei fogli Google sono già nell'app (`scripts/sheets_defaults.json`): "Scarica dal foglio" funziona anche sul NAS.
 
+## Novità v0.2.28 (2026-12-30)
+
+- **Pawns e Abilities**: nuovi valori di navi, creature e Alter Mask, come in Unreal al 30/12, non ancora provati in gioco. Il drone del tutorial è di fazione Enemy.
+- **Nuovi campi**: frequenza degli attacchi, ripete i passaggi, allontanamento (navi), distanza in formazione e di comparsa, pausa fra gli attacchi (creature), opacità da nascosto (fantasmi). In Combat Styles c'è l'allontanamento comune delle navi.
+- **Fazioni**: due gruppi, usate dai pawn e non usate. E-Was ed Empire Tutorial non sono più nell'elenco: sono navi di fazione Enemy.
+- **Indice di minaccia** (Pawns): le barre tornano al colore del tipo di arma; sotto ogni barra una tacca ha il colore della fazione. Le creature non hanno fazione e quindi nemmeno la tacca.
+- **Bottino**: nuova pagina temporanea in New Enemies: per ogni pawn la regola, la probabilità, gli oggetti e le quantità, e l'elenco di chi non lascia nulla.
+
 ## Novità v0.2.27 (2026-12-30)
 
 - **Abilities**: nuova pagina in New Enemies, accanto a Weapons, con gli attacchi speciali delle creature. Una riga per attacco, celle modificabili. In Pawns resta il tipo di attacco, con un pulsante che apre la pagina.

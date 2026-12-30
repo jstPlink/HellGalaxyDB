@@ -1,0 +1,12 @@
+{
+  "source": "Regole DA_CR_* in 4_LVLPRESETS/CollectablesRules, lette da Unreal",
+  "rules": [
+    {"id":"DA_CR_CR-TIer1_Loot","chance":1,"drops":[{"item":"SonicMatter_NG_Green","name":"Sonic Matter Green","chance":1,"min":1,"max":3}]},
+    {"id":"DA_CR_CR-Tier1_SM","chance":1,"drops":[{"item":"SonicMatter_NG_Green","name":"Sonic Matter Green","chance":1,"min":2,"max":4}]},
+    {"id":"DA_CR_EN_Tier3_Loot_Gold","chance":0.5,"drops":[{"item":"COL-Copper","name":"Copper","chance":0.5,"min":3,"max":3},{"item":"COL-Lithium","name":"Lithium","chance":0.3,"min":2,"max":3},{"item":"COL-Gold","name":"Gold","chance":0.2,"min":1,"max":2}]},
+    {"id":"DA_CR_EN-Tier0_Loot","chance":1,"drops":[{"item":"COL-MetalJunk","name":"Metal Junk","chance":0.4,"min":2,"max":4},{"item":"COL-Credits","name":"Credits","chance":0.4,"min":1,"max":10},{"item":"COL-RocketAmmo","name":"Rocket Ammo","chance":0.2,"min":1,"max":3}]},
+    {"id":"DA_CR_EN-Tier1_Loot","chance":1,"drops":[{"item":"COL-MetalJunk","name":"Metal Junk","chance":0.2,"min":3,"max":6},{"item":"COL-Aluminium","name":"Aluminium","chance":0.2,"min":1,"max":2},{"item":"COL-RocketAmmo","name":"Rocket Ammo","chance":0.4,"min":1,"max":3}]},
+    {"id":"DA_CR_EN-Tier2_Loot_Gold","chance":1,"drops":[{"item":"COL-RocketAmmo","name":"Rocket Ammo","chance":0.5,"min":1,"max":3},{"item":"COL-MetalJunk","name":"Metal Junk","chance":0.3,"min":3,"max":9},{"item":"COL-Gold","name":"Gold","chance":0.2,"min":4,"max":8}]},
+    {"id":"DA_CR_EN-Tier2_Loot_Iron","chance":1,"drops":[{"item":"COL-RocketAmmo","name":"Rocket Ammo","chance":0.5,"min":1,"max":3},{"item":"COL-MetalJunk","name":"Metal Junk","chance":0.3,"min":3,"max":9},{"item":"COL-Aluminium","name":"Aluminium","chance":0.2,"min":8,"max":15}]}
+  ]
+}

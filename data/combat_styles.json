@@ -34,6 +34,7 @@
     {"key":"BurstPause","label":"Pausa fra le raffiche","help":"Pausa fra due raffiche, a caso fra minimo e massimo.","group":"Armi","unit":"s","pair":true,"min":0,"suggestedMax":10},
     {"key":"RocketRange","label":"Distanza dei razzi","help":"Distanza minima e massima dal bersaglio per lanciare i razzi.","group":"Armi","unit":"cm","pair":true,"min":0,"suggestedMax":40000},
     {"key":"RocketStagger","label":"Intervallo fra i razzi","help":"Secondi fra due razzi dello stesso lancio.","group":"Armi","unit":"s","min":0,"suggestedMax":5},
+    {"key":"ShipRetreatScale","label":"Allontanamento delle navi","help":"Quanto le navi si allontanano dal bersaglio fra due attacchi. Più basso = restano più vicine.","group":"Gruppo","unit":"","min":0.2,"max":3},
     {"key":"FormationSpacing","label":"Distanza in formazione","help":"Distanza fra i pawn della stessa formazione.","group":"Gruppo","unit":"cm","min":0,"suggestedMax":10000},
     {"key":"MaxSquadsAttacking","label":"Squadriglie in attacco insieme","help":"Quante squadriglie attaccano il giocatore nello stesso momento; le altre girano attorno.","group":"Gruppo","unit":"squadriglie","int":true,"min":1,"suggestedMax":10},
     {"key":"EngageRange","label":"Distanza di ingaggio","help":"I pawn attaccano il giocatore entro questa distanza.","group":"Gruppo","unit":"cm","min":0,"suggestedMax":100000},
@@ -44,6 +45,6 @@
     {"id":"Aggressive","AttackDistance":8000,"PassDistance":1600,"AttackTime":[10,15],"BreakAwayTime":[0.8,1.2],"RegroupTime":[0.8,1.6],"BattleRadius":6500,"HitsToEvade":5,"SquadSize":4},
     {"id":"HitAndRun","AttackDistance":9000,"PassDistance":2200,"AttackTime":[7,12],"BreakAwayTime":[2.5,4.5],"RegroupTime":[4,9],"BattleRadius":10000,"HitsToEvade":3,"SquadSize":4},
     {"id":"Ranged","AttackDistance":12000,"PassDistance":7000,"AttackTime":[8,12],"BreakAwayTime":[1.5,2.5],"RegroupTime":[2,4],"BattleRadius":10000,"HitsToEvade":3,"SquadSize":4},
-    {"id":"Common","TimeToMaxSpeed":1.6,"TurnResponse":2,"TurnInertia":2,"Grip":2.5,"BankStrength":1.7,"MaxRollRate":120,"MinSpeedFraction":0.45,"LookAheadTime":2.2,"PlayerAvoidRadius":600,"EvadeTime":[1.6,2.8],"EvadeCooldown":[5,9],"FireRange":14000,"FireConeAngle":35,"MaxSpreadAngle":3,"BurstDuration":[0.8,2],"BurstPause":[0.2,0.6],"RocketRange":[3000,14000],"RocketStagger":0.2,"FormationSpacing":1800,"MaxSquadsAttacking":2,"EngageRange":25000,"SpawnDistance":[12000,22000],"CentreFollowSpeed":0.5}
+    {"id":"Common","TimeToMaxSpeed":1.6,"TurnResponse":2,"TurnInertia":2,"Grip":2.5,"BankStrength":1.7,"MaxRollRate":120,"MinSpeedFraction":0.45,"LookAheadTime":2.2,"PlayerAvoidRadius":600,"EvadeTime":[1.6,2.8],"EvadeCooldown":[5,9],"FireRange":14000,"FireConeAngle":35,"MaxSpreadAngle":3,"BurstDuration":[0.8,2],"BurstPause":[0.2,0.6],"RocketRange":[3000,14000],"RocketStagger":0.2,"FormationSpacing":1800,"MaxSquadsAttacking":2,"EngageRange":25000,"SpawnDistance":[12000,22000],"CentreFollowSpeed":0.5,"ShipRetreatScale":0.85}
   ]
 }
