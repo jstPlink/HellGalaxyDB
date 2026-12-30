@@ -142,7 +142,7 @@ function neTable(kind, rows){
 function renderNewEnemies(){
   const root = document.getElementById('panel-newenemies'), rows = neRows(), charted = rows.filter(e => e.threatIndex !== null), kinds = Object.keys(NE.kinds);
   const level = NE_LEVELS[neUi.level][0], at = neUi.level === 1 ? '' : ' a ' + level;
-  qeKeepFocus(root, '<div class="stats">' + qeStat([['Pawn', NE.items.length, true], ...kinds.map(k => [neKindName(k, true), NE.items.filter(e => neKind(e.id) === k).length]), ['Minaccia max' + at, qeNum(Math.max(0, ...charted.map(e => e.threatIndex)))], ['Modificati', NE.items.filter(neDirty).length]]) + '</div>'
+  qeKeepFocus(root, '<div class="stats">' + qeStat([['Pawn', NE.items.length, true], ...kinds.map(k => [neKindName(k, true), NE.items.filter(e => neKind(e.id) === k).length]), ['Modificati', NE.items.filter(neDirty).length, false, 'var(--r-legendary)']]) + '</div>'
     + '<div class="toolbar">' + qeSearch('neSearch', 'Cerca nome, fazione, arma o stile&hellip;', neUi.search)
     + '<select class="selbox" data-ne-kind title="Tipo di pawn">' + qeOpts([['', 'Tutti i pawn'], ...kinds.map(k => [k, neKindName(k, true)])], neUi.kind) + '</select>'
     + '<select class="selbox" data-ne-level title="Difficoltà del gioco usata per minaccia e grafici">' + qeOpts(NE_LEVELS.map((l, i) => [i, 'Difficoltà: ' + l[0]]), neUi.level) + '</select><button class="btn primary" data-ne="new">+ Nuovo pawn</button>'

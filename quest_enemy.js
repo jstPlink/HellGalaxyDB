@@ -262,7 +262,8 @@ function qeDiffBadge(score, partial){
   const c = score < 34 ? 'var(--good)' : score < 67 ? 'var(--r-legendary)' : 'var(--danger)';
   return '<span class="qc-df" style="--c:' + c + '" title="Difficoltà ' + score + ' su 100' + (partial ? '. Stima parziale: alcuni nemici non sono identificati' : '') + '">' + score + (partial ? '*' : '') + '</span>';
 }
-function qeStat(items){ return items.map(i => '<div class="stat' + (i[2] ? ' accent' : '') + '"><div class="n mono">' + i[1] + '</div><div class="l">' + escapeHtml(i[0]) + '</div></div>').join(''); }
+// [etichetta, valore, accento, colore]: il colore si usa solo se il valore non è zero.
+function qeStat(items){ return items.map(i => '<div class="stat' + (i[2] ? ' accent' : '') + '"' + (i[3] && i[1] ? ' style="border-color:' + i[3] + '"' : '') + '><div class="n mono"' + (i[3] && i[1] ? ' style="color:' + i[3] + '"' : '') + '>' + i[1] + '</div><div class="l">' + escapeHtml(i[0]) + '</div></div>').join(''); }
 function qeSearch(id, ph, val){ return '<div class="search">' + QE_ICON_SEARCH + '<input type="text" class="searchInput" id="' + id + '" placeholder="' + ph + '" value="' + escapeHtml(val || '') + '"></div>'; }
 function qeOpts(list, cur){ return list.map(([v, l]) => '<option value="' + escapeHtml(v) + '"' + (String(v) === String(cur) ? ' selected' : '') + '>' + escapeHtml(l) + '</option>').join(''); }
 function qeGiverOpts(cur){
