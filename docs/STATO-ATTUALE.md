@@ -1,6 +1,6 @@
 # Stato attuale: da leggere per primo quando si riprende
 
-Data: **2026-12-30**. Versione **0.2.31**, codice al commit `b73f3d1`, su GitHub e online. I dati online sono allineati a Unreal.
+Data: **2026-12-30**. Versione **0.2.32**, su GitHub e online. I dati online sono allineati a Unreal.
 
 Questo file dice a che punto siamo. I dettagli tecnici sono in `DOCUMENTAZIONE.md` (§0-duodecies per il collegamento con Unreal). Le parti più vecchie degli altri documenti possono essere superate: se si contraddicono, vale questo file.
 
@@ -71,24 +71,23 @@ Questo file dice a che punto siamo. I dettagli tecnici sono in `DOCUMENTAZIONE.m
 ## Entità ritirate
 
 - **74 tolte dall'app** perché mai usate. Si ripristinano dalla Cronologia. In Unreal gli asset ci sono ancora.
-- **29 dubbie**, rimaste nell'app: l'uso non è certo.
+- Le 29 dubbie sono state decise nella 0.2.32 (qui sotto).
 - L'elenco è in `data/retired_entities.json` (`retired`, `doubt`, `used`); i motivi sono in `USO_ENTITA.md`.
 
-## Cosa resta in "Da risolvere"
+## Dalla 0.2.32 (2026-12-30, scelte di Plinio)
 
-Nessun errore, 3 avvisi:
-
-- **11 entità senza icona**: `TestHeatSink`, `TestPowPlan`, `TestRadar`, `TestSecEng`, `TestShieldGen`, `TestWarpDrive`, `MOD28-HeatShield`, `BoosterGenerator_S`, `_XS`, `_M`, `_L`.
-- **10 entità senza chiave di nome e di descrizione** nel Localization Master (due avvisi): `SBDY01-SuperEagle`, i sei `Test…` qui sopra, `SonicMatterCollector_S`, `MOD38-DefuseToolbox`, `MOD66-BladeGatling`.
-
-Ci sono anche 2 elenchi informativi: 23 entità con 0 utilizzi in Unreal e 16 moduli senza riga in Modules.
+- **Tolte dall'app anche se in Unreal ci sono ancora** (alcune sono usate nel gioco): `TestHeatSink`, `TestPowPlan`, `TestRadar`, `TestSecEng`, `TestShieldGen`, `TestWarpDrive`, `COL-WeaponOverloadA`, `COL-WeaponOverloadB`, `COL-IC_Red_Light`, `COL-IC_White_Light`, `COL-IC_Green_Dark`, `MOD04-Cargo_XS`, `MOD04-Cargo_S`, `MOD05-Cargo_M`, `MOD06-Cargo_L`, `MOD17-SonicMatterExtractor_S`, `MOD18-SonicMatterExtractor_M`, `MOD19-SonicMatterExtractor_L`, `MOD23-MOAB666`, `MOD29-FuelTank`, `MOD38-DefuseToolbox`. Elenco `removed` in `data/retired_entities.json`; si ripristinano dalla Cronologia e gli allineamenti non le riportano.
+- **"Non usati o da parte"**, in fondo alle pagine Modules, Item, Consumable e Collectable: `MOD28-HeatShield`, `COL-WeaponCoolerA_S`, `COL-WeaponCoolerA_M`, `COL-WeaponCoolerA_L`, `COL-WeaponCoolerB`, `COL-AimBoost_S`, `COL-RocketsRecharge`, `PY-P1_P1_M`, `PY-P1_P2_M`, `MOD07-Gun_S_06`, `MOD11b-Laser_L_Poor`, `MOD21b-Gatling_02_Poor`, `MOD41a-Gatling_S_Poor`, `MOD00a-InternalEngine_01`, `MOD10a-IntLaser`, `MOD16-MineDropper`, `MOD37-StdToolbox`, `MOD56-Organic_S`, `MOD56c-Organic_Starting` (elenco `aside`). I moduli senza riga in Modules si vedono lì.
+- **"Da risolvere" non c'è più**. I controlli restano solo per i test (`/api/quality`); i punti decisi sono in `scripts/quality_checks.js`.
+- **Widget e RPB**: due blocchi, usati e non usati (usato = assegnato ad almeno una identity). Le colonne con lo stesso valore in tutte le righe stanno in fondo, chiuse in "Uguali per tutti".
+- **Menu DATABASE**: Quest, Identities, Outpost Conquest, New Enemies | Stations, Modules, Item, Consumable, Collectable | Events, Difficoltà, Crediti e Mining | Localization, Enemies vecchi.
 
 ## Prossimi lavori
 
 1. Provare il primo invio vero verso Unreal, un valore per sezione.
 2. Correggere in Unreal i quattro valori della tabella qui sopra, dove serve.
-3. Decidere sulle 29 entità dubbie e se cancellare da Unreal gli asset delle 74 ritirate.
-4. Completare icone e testi mancanti di "Da risolvere".
+3. Decidere se cancellare da Unreal gli asset delle 95 tolte dall'app.
+4. Aggiungere la pagina Progressione accanto a Crediti e Mining (in preparazione).
 5. Riempire la pagina Crediti e Mining: i dati li decide Plinio.
 6. Mettere nell'interfaccia la modifica dei nemici di un passo.
 7. Provare in gioco Facile e Difficile con le navi nuove.

@@ -639,7 +639,6 @@
     </div>
     <div class="top-actions">
       <span class="dirty-pill" id="agentPill" title="Agente Unreal: il ponte tra l'app e l'Editor (si avvia sul PC dove è aperto l'Editor)"><span class="dot"></span><span id="agentLabel">Agente: &hellip;</span></span>
-      <button class="btn danger-solid" id="qualityBtn" title="Cose da risolvere nei dati (sola lettura): valori fuori elenco, chiavi mancanti, righe orfane">Da risolvere</button>
       <button class="btn" id="historyBtn" title="Cronologia delle modifiche: chi ha cambiato cosa e quando, con il valore prima e dopo">Cronologia</button>
       <span class="dirty-pill" id="dirtyPill"><span class="dot"></span><span id="dirtyLabel">Nessuna modifica</span></span>
       <button class="btn go" id="syncUnrealBtn" title="Legge Unreal (sola lettura) e mostra le discrepanze tra l'app e il progetto. Parte da solo al login.">Leggi Unreal</button>
@@ -1220,20 +1219,20 @@ const SECTIONS = [
 let activeSection = 'dbmodules'; // pagina di apertura: DATABASE › Moduli
 const GROUPS = [
   {id:'g_db', label:'DATABASE', children:[
-    {id:'d_modules', label:'Modules', pages:[{id:'dbmodules',label:'Tutti i moduli'},{id:'dbmod_body',label:'Main Body'},{id:'dbmod_engine',label:'Engine'},{id:'dbmod_primary',label:'Primary'},{id:'dbmod_secondary',label:'Secondary'},{id:'dbmod_pylon',label:'Pylons'}]},
-    {id:'d_consumable', label:'Consumable', pages:[{id:'dbconsumable',label:'Consumable'}]},
-    {id:'d_item', label:'Item', pages:[{id:'dbitem',label:'Item'}]},
-    {id:'d_collectable', label:'Collectable', pages:[{id:'dbcollectable',label:'Collectable'}]},
-    {id:'d_stations', label:'Stations', pages:[{id:'dbstations',label:'Stations'}]},
     {id:'d_quest', label:'Quest', pages:[{id:'quest',label:'Elenco'},{id:'questgraph',label:'Grafo'},{id:'queststeps',label:'Passi'},{id:'questcheck',label:'Da controllare'}]},
-    {id:'d_newenemies', label:'New Enemies', pages:[{id:'newenemies',label:'Pawns'},{id:'neweapons',label:'Weapons'},{id:'neabilities',label:'Abilities'},{id:'nestyles',label:'Combat Styles'},{id:'nefactions',label:'Fazioni'},{id:'neloot',label:'Bottino'},{id:'projdamage',label:'Danno proiettili'}]},
-    {id:'d_outpost', label:'Outpost Conquest', pages:[{id:'outpost',label:'Catene di eventi'},{id:'outpostroles',label:'Ruoli delle identities'}]},
     {id:'d_identities', label:'Identities', pages:[{id:'identities',label:'Elenco'},{id:'idrules_widget',label:'Widget'},{id:'idrules_rpb',label:'RPB'}]},
+    {id:'d_outpost', label:'Outpost Conquest', pages:[{id:'outpost',label:'Catene di eventi'},{id:'outpostroles',label:'Ruoli delle identities'}]},
+    {id:'d_newenemies', label:'New Enemies', pages:[{id:'newenemies',label:'Pawns'},{id:'neweapons',label:'Weapons'},{id:'neabilities',label:'Abilities'},{id:'nestyles',label:'Combat Styles'},{id:'nefactions',label:'Fazioni'},{id:'neloot',label:'Bottino'},{id:'projdamage',label:'Danno proiettili'}]},
+    {id:'d_stations', label:'Stations', gap:true, pages:[{id:'dbstations',label:'Stations'}]},
+    {id:'d_modules', label:'Modules', pages:[{id:'dbmodules',label:'Tutti i moduli'},{id:'dbmod_body',label:'Main Body'},{id:'dbmod_engine',label:'Engine'},{id:'dbmod_primary',label:'Primary'},{id:'dbmod_secondary',label:'Secondary'},{id:'dbmod_pylon',label:'Pylons'}]},
+    {id:'d_item', label:'Item', pages:[{id:'dbitem',label:'Item'}]},
+    {id:'d_consumable', label:'Consumable', pages:[{id:'dbconsumable',label:'Consumable'}]},
+    {id:'d_collectable', label:'Collectable', pages:[{id:'dbcollectable',label:'Collectable'}]},
     {id:'d_events', label:'Events', gap:true, pages:[{id:'dbevents',label:'Tipi di evento'},{id:'dbevents_used',label:'Eventi delle quest'},{id:'dbevents_actions',label:'Azioni dei passi'}]},
     {id:'d_difficulty', label:'Difficoltà', pages:[{id:'difficulty',label:'Difficoltà'}]},
     {id:'d_credits', label:'Crediti e Mining', temp:true, pages:[{id:'credits',label:'Crediti e Mining'}]},
-    {id:'d_loc', label:'Localization', temp:true, gap:true, showSub:true, pages:[{id:'dbloc_modules',label:'Modules'},{id:'dbloc_stations',label:'Stations'}]},
-    {id:'d_enemies', label:'Enemies', temp:true, pages:[{id:'enemies',label:'Nemici'},{id:'enemyarch',label:'Archetipi'},{id:'enemyweapons',label:'Armi'},{id:'enemycalc',label:'Calcolatore'}]},
+    {id:'d_loc', label:'Localization', gap:true, temp:true, showSub:true, pages:[{id:'dbloc_modules',label:'Modules'},{id:'dbloc_stations',label:'Stations'}]},
+    {id:'d_enemies', label:'Enemies vecchi', temp:true, pages:[{id:'enemies',label:'Nemici'},{id:'enemyarch',label:'Archetipi'},{id:'enemyweapons',label:'Armi'},{id:'enemycalc',label:'Calcolatore'}]},
   ]},
   {id:'g_sheets', label:'FOGLI GOOGLE', children:[
     {id:'s_entities', label:'ENTITIES', pages:[{id:'entitysheet',label:'Entities'},{id:'modsheet',label:'Modules'},{id:'cargosheet',label:'Cargo/Loot'},{id:'itemssheet',label:'Items'}]},
@@ -2743,8 +2742,6 @@ const IDENTITY_COLS = [
   {key:'IdentityWidget', label:'Widget', edit:'select'},
   {key:'ReachPointBehaviour', label:'Reach point', edit:'select'},
   {key:'Faction', label:'Fazione', edit:'select'},
-  {key:'PATH', label:'Cartella'},
-  {key:'Scheda', label:'Scheda'},
 ];
 
 function setIdentities(data){ IDENTITIES = data.items || []; IDENTITY_ORIGINALS = data.originals || {}; }
@@ -2868,18 +2865,27 @@ const idrUi = { idrules_widget: '', idrules_rpb: '' };
 function idrView(page){ return Object.values(GRID_VIEWS).find(v => v.tab === IDR[page].tab) || { headers: [], rows: [], edits: [] }; }
 function dirtyIdRuleCount(){ return Object.keys(IDR).reduce((n, p) => n + new Set(idrView(p).edits.map(e => e.row)).size, 0); }
 function idrShow([, , type, opts], v){ return type === 'bool' ? (String(v).toUpperCase() === 'TRUE' ? '<strong style="color:var(--good)">Sì</strong>' : '<span class="qe-dim">No</span>') : type === 'num' && v !== '' ? qeNum(Number(v), 3) : escapeHtml((opts && opts[v]) || v || '—'); }
+const idrOpen = {}; // colonne "Uguali per tutti" aperte, per pagina
 function renderIdRules(page){
-  const R = IDR[page], V = idrView(page), cols = R.groups.flatMap(g => g[1]), at = k => V.headers.indexOf(k), q = idrUi[page].trim().toLowerCase();
+  const R = IDR[page], V = idrView(page), at = k => V.headers.indexOf(k), q = idrUi[page].trim().toLowerCase();
+  // Le colonne con lo stesso valore in tutte le righe vanno in fondo a destra, chiuse in una sola colonna che si apre con un clic.
+  const same = c => V.rows.length > 1 && V.rows.every(r => String(r[at(c[0])]).toUpperCase() === String(V.rows[0][at(c[0])]).toUpperCase());
+  const flat = R.groups.flatMap(g => g[1].map(c => same(c) && g[0] ? [c[0], g[0] + ': ' + c[1].toLowerCase(), ...c.slice(2)] : c)), equal = flat.filter(same), open = !!idrOpen[page];
+  const groups = R.groups.map(g => [g[0], g[1].filter(c => !same(c))]).filter(g => g[1].length), cols = groups.flatMap(g => g[1]).concat(open ? equal : []);
   const used = {}; IDENTITIES.forEach(e => { const k = e[R.ref]; if(k) used[k] = (used[k] || 0) + 1; });
-  const ed = new Map(V.edits.map(e => [e.row + ':' + e.col, e.original])), first = new Set(R.groups.map(g => g[1][0][0]));
+  const ed = new Map(V.edits.map(e => [e.row + ':' + e.col, e.original])), first = new Set(groups.map(g => g[1][0][0]).concat(equal.length ? equal[0][0] : []));
   const rows = V.rows.map((r, i) => ({ r, no: i + 2 })).filter(x => !q || x.r[0].toLowerCase().includes(q));
-  const head = R.groups.length > 1 ? '<tr><th></th><th></th>' + R.groups.map(g => '<th class="qe-first" colspan="' + g[1].length + '">' + g[0] + '</th>').join('') + '<th></th></tr>' : '';
-  qeKeepFocus(document.getElementById('panel-' + page), '<div class="stats">' + qeStat([[R.name, V.rows.length, true], ['Non usati da nessuna identity', V.rows.filter(r => !used[r[0]]).length], ['Modificati', new Set(V.edits.map(e => e.row)).size]]) + '</div>'
+  const tog = equal.length ? '<th class="qe-first" colspan="' + (open ? equal.length : 1) + '"><button class="btn ghost small" data-idr-same aria-expanded="' + open + '" title="' + escapeHtml(equal.map(c => c[1] + ' = ' + V.rows[0][at(c[0])]).join('\n')) + '">' + (open ? '▾' : '▸') + ' Uguali per tutti (' + equal.length + ')</button></th>' : '';
+  const head = groups.length > 1 || equal.length ? '<tr><th></th><th></th>' + groups.map(g => '<th class="qe-first" colspan="' + g[1].length + '">' + g[0] + '</th>').join('') + tog + '<th></th></tr>' : '';
+  const shut = equal.length && !open, width = cols.length + (shut ? 1 : 0) + 3;
+  const rowHtml = ({ r, no }) => '<tr data-row="' + no + '"><td class="mono nowrap"><strong>' + escapeHtml(r[0]) + '</strong></td><td class="num-cell">' + (used[r[0]] ? '<button class="btn ghost small" data-idr-used="' + escapeHtml(r[0]) + '" title="Mostra queste identities">' + used[r[0]] + '</button>' : '<span class="qe-dim">0</span>') + '</td>'
+      + cols.map(c => { const i = at(c[0]), o = ed.get(no + ':' + i); return '<td class="' + (c[2] === 'num' ? 'num-cell ' : '') + 'nowrap editable-cell' + (first.has(c[0]) ? ' qe-first' : '') + '" data-c="' + c[0] + '" title="' + c[0] + (o !== undefined ? ' · originale: ' + escapeHtml(o) : '') + '"' + (o !== undefined ? ' style="font-weight:600;background:color-mix(in srgb, var(--accent) 14%, transparent)"' : '') + '>' + idrShow(c, r[i]) + '</td>'; }).join('') + (shut ? '<td class="qe-first"></td>' : '')
+      + '<td>' + (V.edits.some(e => e.row === no) ? '<button class="btn ghost small" data-idr-revert style="padding:2px 6px;font-size:10px" title="Ripristina i valori originali">↺</button>' : '') + '</td></tr>';
+  const part = (title, hint, list) => list.length ? '<tr class="dbm-part"><td colspan="' + width + '" title="' + hint + '">' + title + ' <span>' + list.length + '</span></td></tr>' + list.map(rowHtml).join('') : '';
+  qeKeepFocus(document.getElementById('panel-' + page), '<div class="stats">' + qeStat([[R.name, V.rows.length, true], ['Usati', V.rows.filter(r => used[r[0]]).length], ['Non usati', V.rows.filter(r => !used[r[0]]).length], ['Modificati', new Set(V.edits.map(e => e.row)).size]]) + '</div>'
     + '<div class="toolbar">' + qeSearch('idrSearch', 'Cerca ' + R.prefix + '&hellip;', idrUi[page]) + '<button class="btn go small" data-ue-open="data" data-ue-only="' + R.tab + '" title="Confronta i valori con l\'Editor aperto e scegli cosa prendere o inviare">Confronta con Unreal</button><span class="qe-dim">' + R.text + ' Clicca un valore per cambiarlo.</span></div>'
-    + '<div class="table-shell"><div class="table-scroll"><table class="qe-table ne-table idr-table"><thead>' + head + '<tr><th>ID</th><th title="Identities che lo usano">Usato da</th>' + cols.map(c => '<th class="' + (first.has(c[0]) ? 'qe-first' : '') + '" title="' + c[0] + '">' + c[1] + '</th>').join('') + '<th></th></tr></thead><tbody>'
-    + (rows.map(({ r, no }) => '<tr data-row="' + no + '"><td class="mono nowrap"><strong>' + escapeHtml(r[0]) + '</strong></td><td class="num-cell">' + (used[r[0]] ? '<button class="btn ghost small" data-idr-used="' + escapeHtml(r[0]) + '" title="Mostra queste identities">' + used[r[0]] + '</button>' : '<span class="qe-dim">0</span>') + '</td>'
-      + cols.map(c => { const i = at(c[0]), o = ed.get(no + ':' + i); return '<td class="' + (c[2] === 'num' ? 'num-cell ' : '') + 'nowrap editable-cell' + (first.has(c[0]) ? ' qe-first' : '') + '" data-c="' + c[0] + '" title="' + c[0] + (o !== undefined ? ' · originale: ' + escapeHtml(o) : '') + '"' + (o !== undefined ? ' style="font-weight:600;background:color-mix(in srgb, var(--accent) 14%, transparent)"' : '') + '>' + idrShow(c, r[i]) + '</td>'; }).join('')
-      + '<td>' + (V.edits.some(e => e.row === no) ? '<button class="btn ghost small" data-idr-revert style="padding:2px 6px;font-size:10px" title="Ripristina i valori originali">↺</button>' : '') + '</td></tr>').join('') || '<tr class="empty-row"><td colspan="' + (cols.length + 3) + '">Nessun ID corrisponde.</td></tr>') + '</tbody></table></div></div>');
+    + '<div class="table-shell"><div class="table-scroll"><table class="qe-table ne-table idr-table"><thead>' + head + '<tr><th>ID</th><th title="Identities che lo usano">Usato da</th>' + cols.map(c => '<th class="' + (first.has(c[0]) ? 'qe-first' : '') + '" title="' + c[0] + '">' + c[1] + '</th>').join('') + (shut ? '<th class="qe-first"></th>' : '') + '<th></th></tr></thead><tbody>'
+    + (part('Usati', 'Assegnati ad almeno una identity', rows.filter(x => used[x.r[0]])) + part('Non usati', 'Nessuna identity li usa', rows.filter(x => !used[x.r[0]])) || '<tr class="empty-row"><td colspan="' + width + '">Nessun ID corrisponde.</td></tr>') + '</tbody></table></div></div>');
 }
 async function idrSend(page, no, body){
   const V = idrView(page);
@@ -2893,6 +2899,7 @@ Object.keys(IDR).forEach(page => {
   root.addEventListener('click', e => {
     const u = e.target.closest('[data-idr-used]'), rv = e.target.closest('[data-idr-revert]'), td = e.target.closest('td[data-c]'), V = idrView(page);
     if(u){ identityUi = Object.assign(identityUi, { search: u.dataset.idrUsed, usage: 'Tutti', sheet: 'Tutti', type: 'Tutti' }); document.getElementById('identitySearch').value = u.dataset.idrUsed; activeSection = 'identities'; return renderAll(); }
+    if(e.target.closest('[data-idr-same]')){ idrOpen[page] = !idrOpen[page]; return renderIdRules(page); }
     if(rv) return idrSend(page, rv.closest('tr').dataset.row, { revert: true });
     if(!td || e.target.closest('input,select')) return;
     const no = td.closest('tr').dataset.row, c = cols.find(x => x[0] === td.dataset.c), i = V.headers.indexOf(c[0]), cur = String(V.rows[no - 2][i]), save = value => idrSend(page, no, { col: c[0], value: String(value) });
@@ -3870,14 +3877,17 @@ function dbcOpenDetail(id, page){
 function renderDbCollectionTable(){
   const cfg = DBCOL[activeSection], rows = dbcFiltered(), tbody = document.getElementById('dbcTbody');
   if(!rows.length){ tbody.innerHTML = '<tr class="empty-row"><td colspan="9">Nessuna entit&agrave; corrisponde ai filtri.</td></tr>'; return; }
-  tbody.innerHTML = rows.map(r => {
+  const rowHtml = r => {
     const lk = MEDIA.links[r.id] || {};
     const img = slotImage(r.id, '');
     const mk = ['static_mesh','bp_mesh_0','bp_mesh_1','bp_mesh_2','loot_mesh_0','loot_mesh_1','loot_mesh_2','loot_mesh_3','loot_mesh_4','loot_mesh_5','loot_mesh_6'].find(k => lk[k] && MEDIA.assets.mesh[lk[k]]);
     const mesh = mk && MEDIA.assets.mesh[lk[mk]];
     const meshCell = slotMesh(r.id);
     return '<tr data-id="' + escapeHtml(r.id) + '"><td>' + img + '</td><td>' + meshCell + '</td><td class="mono">' + escapeHtml(r.id) + '</td><td class="loc-col dbc-edit" data-id="' + escapeHtml(r.id) + '" style="cursor:text" title="Clic per cambiare il nome (aggiorna ENTITIES e il Localization Master)">' + (escapeHtml(r.name) || '<span style="color:var(--text-faint)">&ndash;</span>') + '</td><td style="color:' + (RARITY_COLOR[r.rarity] || '') + '">' + escapeHtml(r.rarity) + '</td>' + producerCellHtml(r.id) + '<td class="num-cell">' + escapeHtml(r.price) + '</td><td>' + escapeHtml(cfg.type === 'Item' ? r.sub : '') + '</td><td style="white-space:nowrap"><button type="button" class="btn ghost small dbc-open" data-id="' + escapeHtml(r.id) + '" data-page="' + cfg.detail + '">' + escapeHtml(cfg.detailLabel) + ' &rarr;</button> <button type="button" class="btn ghost small dbc-open" data-id="' + escapeHtml(r.id) + '" data-page="entitysheet">Entit&agrave; &rarr;</button></td></tr>';
-  }).join('');
+  };
+  const aside = rows.filter(r => isAside(r.id)), main = rows.filter(r => !isAside(r.id));
+  const part = (title, list) => list.length ? '<tr class="dbm-part"><td colspan="9">' + title + ' <span>' + list.length + '</span></td></tr>' + list.map(rowHtml).join('') : '';
+  tbody.innerHTML = aside.length ? part('Usati', main) + part('Non usati o da parte', aside) : main.map(rowHtml).join('');
   tbody.querySelectorAll('.dbm-mesh').forEach(b => b.addEventListener('click', () => openMeshDialog(b.dataset.id)));
   tbody.querySelectorAll('.dbc-open').forEach(b => b.addEventListener('click', () => dbcOpenDetail(b.dataset.id, b.dataset.page)));
 }
@@ -4089,7 +4099,9 @@ let dbmLoading = false;
 const DBM_IMG_DIR = {MainBody:'body'}; // le uniche immagini caricate a mano nell'app (images/body/); le altre arrivano dalle texture di Unreal
 function dbmRows(){
   const ents = {}; ENTITIES.forEach(e => { ents[e['(ID)']] = e; });
-  return MODS.map(m => {
+  // i moduli messi da parte senza riga in Modules si vedono lo stesso, in "Non usati o da parte"
+  const has = new Set(MODS.map(m => m['(ID)'])), loose = ENTITIES.filter(e => e.EntityType === 'Module' && (ENT_LINKS[e['(ID)']] || {}).aside && !has.has(e['(ID)'])).map(e => ({ '(ID)': e['(ID)'] }));
+  return MODS.concat(loose).map(m => {
     const id = m['(ID)'], eff = ENT_EFF[id] || {}, e = ents[id] || {};
     const name = (eff.Label && eff.Label.v) || e.Label || '';
     const sec = m.__section || '', mt = (MOD_EFF[id] && MOD_EFF[id].ModuleType && MOD_EFF[id].ModuleType.v) || m.ModuleType || '';
@@ -4097,7 +4109,8 @@ function dbmRows(){
     return {id, name, section: sec, moduleType: mt, icon: (eff.Icon && eff.Icon.v) || e.Icon || '', producer: String((ENT_EFF[id] && ENT_EFF[id].ProducerIcon && ENT_EFF[id].ProducerIcon.v) || e.ProducerIcon || '').trim(), events: ui.rules, stations: ui.stations};
   });
 }
-const dbmInGame = r => !!String(r.icon || '').trim() && (ENT_LINKS[r.id] || {}).tag !== 'zero-usi';
+const isAside = id => !!(ENT_LINKS[id] || {}).aside;
+const dbmInGame = r => !isAside(r.id) && !!String(r.icon || '').trim() && (ENT_LINKS[r.id] || {}).tag !== 'zero-usi';
 function dbmFiltered(){
   let rows = dbmRows();
   if(dbmUi.type !== 'Tutti') rows = rows.filter(r => r.section === dbmUi.type);
@@ -4124,12 +4137,13 @@ function renderDbModuleTable(){
     const img = slotImage(r.id, r.section);
     const mesh = lk.static_mesh && MEDIA.assets.mesh[lk.static_mesh];
     const meshCell = slotMesh(r.id);
-    return `<tr data-id="${escapeHtml(r.id)}"><td>${img}</td><td>${meshCell}</td><td class="mono dbm-edit" data-act="id" data-id="${escapeHtml(r.id)}" title="Clic per rinominare l'ID (cambia in tutte le schede dell'app)">${escapeHtml(r.id)}</td><td class="dbm-edit loc-col" data-act="name" data-id="${escapeHtml(r.id)}" title="Clic per cambiare il nome (aggiorna ENTITIES e il Localization Master)">${escapeHtml(r.name) || '<span style="color:var(--text-faint)">&ndash;</span>'}</td><td><select class="dbm-type" data-id="${escapeHtml(r.id)}" title="Cambia il tipo di modulo">${MOD_SECTIONS.map(x => '<option value="' + escapeHtml(x.name) + '"' + (x.name === r.section ? ' selected' : '') + '>' + escapeHtml(x.name) + '</option>').join('')}</select></td>${producerCellHtml(r.id)}<td class="dbm-unlock" data-id="${escapeHtml(r.id)}" style="font-size:11.5px;cursor:pointer" title="Clic per impostare eventi e stazione di sblocco">${dbmEventsHtml(r)}</td><td class="dbm-unlock" data-id="${escapeHtml(r.id)}" style="font-size:11.5px;cursor:pointer" title="Clic per impostare eventi e stazione di sblocco">${dbmStationsHtml(r)}</td><td><button type="button" class="btn ghost small dbm-open" data-id="${escapeHtml(r.id)}" data-section="${escapeHtml(r.section)}">Statistiche &rarr;</button></td></tr>`;
+    return `<tr data-id="${escapeHtml(r.id)}"><td>${img}</td><td>${meshCell}</td><td class="mono dbm-edit" data-act="id" data-id="${escapeHtml(r.id)}" title="Clic per rinominare l'ID (cambia in tutte le schede dell'app)">${escapeHtml(r.id)}</td><td class="dbm-edit loc-col" data-act="name" data-id="${escapeHtml(r.id)}" title="Clic per cambiare il nome (aggiorna ENTITIES e il Localization Master)">${escapeHtml(r.name) || '<span style="color:var(--text-faint)">&ndash;</span>'}</td><td>${!r.section ? '<span class="qe-dim" title="Nessuna riga in Modules">&ndash;</span>' : '<select class="dbm-type" data-id="' + escapeHtml(r.id) + '" title="Cambia il tipo di modulo">' + MOD_SECTIONS.map(x => '<option value="' + escapeHtml(x.name) + '"' + (x.name === r.section ? ' selected' : '') + '>' + escapeHtml(x.name) + '</option>').join('') + '</select>'}</td>${producerCellHtml(r.id)}<td class="dbm-unlock" data-id="${escapeHtml(r.id)}" style="font-size:11.5px;cursor:pointer" title="Clic per impostare eventi e stazione di sblocco">${dbmEventsHtml(r)}</td><td class="dbm-unlock" data-id="${escapeHtml(r.id)}" style="font-size:11.5px;cursor:pointer" title="Clic per impostare eventi e stazione di sblocco">${dbmStationsHtml(r)}</td><td>${r.section ? '<button type="button" class="btn ghost small dbm-open" data-id="' + escapeHtml(r.id) + '" data-section="' + escapeHtml(r.section) + '">Statistiche &rarr;</button>' : '<button type="button" class="btn ghost small dbc-open" data-id="' + escapeHtml(r.id) + '">Entit&agrave; &rarr;</button>'}</td></tr>`;
   };
   // Due parti (regola di Plinio, 2026-12-30): un modulo senza icona non è collegato al gioco.
   const part = (title, hint, list) => list.length ? '<tr class="dbm-part"><td colspan="9" title="' + hint + '">' + title + ' <span>' + list.length + '</span></td></tr>' + list.map(rowHtml).join('') : '';
-  tbody.innerHTML = part('Collegati al gioco', 'Con un&rsquo;icona e usati in Unreal', rows.filter(dbmInGame)) + part('Non collegati al gioco', 'Senza icona, oppure senza usi certi in Unreal', rows.filter(r => !dbmInGame(r)));
+  tbody.innerHTML = part('Collegati al gioco', 'Con un&rsquo;icona e usati in Unreal', rows.filter(dbmInGame)) + part('Non usati o da parte', 'Senza icona, senza usi certi in Unreal, oppure messi da parte', rows.filter(r => !dbmInGame(r)));
   tbody.querySelectorAll('.dbm-mesh').forEach(b => b.addEventListener('click', () => openMeshDialog(b.dataset.id)));
+  tbody.querySelectorAll('.dbc-open').forEach(b => b.addEventListener('click', () => dbcOpenDetail(b.dataset.id, 'entitysheet')));
   // "Statistiche →": apre la sotto-pagina del DATABASE di quel tipo (Main Body, Engine…) filtrata sul modulo; se il tipo non ha una pagina, la scheda del foglio
   tbody.querySelectorAll('.dbm-open').forEach(b => b.addEventListener('click', () => {
     const page = Object.keys(DBMSEC).find(k => DBMSEC[k].section === b.dataset.section);
@@ -4317,7 +4331,7 @@ function renderDbModules(){
   document.getElementById('dbmSearch').value = dbmUi.search;
   document.getElementById('dbmUnlockFilter').value = dbmUi.unlock; document.getElementById('dbmStationFilter').value = dbmUi.station;
   const rows = dbmRows();
-  document.getElementById('dbmStats').innerHTML = [{l:'Moduli', n: rows.length, accent:true}, {l:'Collegati al gioco', n: rows.filter(dbmInGame).length}, {l:'Non collegati', n: rows.filter(r => !dbmInGame(r)).length}, {l:'Tipi', n: types.length}, {l:'Senza nome', n: rows.filter(r => !r.name).length}]
+  document.getElementById('dbmStats').innerHTML = [{l:'Moduli', n: rows.length, accent:true}, {l:'Collegati al gioco', n: rows.filter(dbmInGame).length}, {l:'Non usati o da parte', n: rows.filter(r => !dbmInGame(r)).length}, {l:'Tipi', n: types.length}, {l:'Senza nome', n: rows.filter(r => !r.name).length}]
     .map(it => `<div class="stat${it.accent?' accent':''}"><div class="n mono">${it.n}</div><div class="l">${escapeHtml(it.l)}</div></div>`).join('');
   renderDbModuleTable();
   // ricarica i dati dei fogli così le modifiche fatte altrove compaiono subito nella collection
@@ -5296,23 +5310,6 @@ async function openHistory(){
 }
 document.getElementById('historyBtn').addEventListener('click', openHistory);
 
-/* ---- Controlli di qualità (sola lettura) ---- */
-async function openQuality(){
-  let o = document.getElementById('qOverlay'); if(o) o.remove();
-  o = document.createElement('div'); o.id = 'qOverlay';
-  o.style.cssText = 'position:fixed;inset:0;z-index:9500;background:rgba(0,0,0,.45);display:flex;align-items:center;justify-content:center;padding:16px';
-  o.innerHTML = '<div style="background:var(--surface,var(--bg));border:1px solid var(--border);border-radius:10px;padding:20px;width:100%;max-width:900px;max-height:90vh;overflow:auto;color:var(--text)"><div style="display:flex;justify-content:space-between;align-items:center;margin-bottom:6px"><h3 style="margin:0">Da risolvere</h3><button class="btn ghost small" id="qClose">Chiudi</button></div><p style="margin:0 0 12px;color:var(--text-dim);font-size:12.5px">Sola lettura: non modifica nulla e non tocca Unreal. Rosso = da sistemare prima di aggiornare Unreal; giallo = da valutare; grigio = informazione.</p><div id="qBody">Controllo&hellip;</div></div>';
-  document.body.appendChild(o);
-  document.getElementById('qClose').onclick = () => o.remove();
-  o.addEventListener('click', e => { if(e.target === o) o.remove(); });
-  try{
-    const d = await apiGet('/api/quality');
-    const COL = {error: 'var(--danger)', warn: '#b8860b', info: 'var(--text-dim)'}, LAB = {error: 'ERRORE', warn: 'ATTENZIONE', info: 'info'};
-    document.getElementById('qBody').innerHTML = (d.checks.length ? '<p><strong>' + d.errors + '</strong> controlli con errori &middot; <strong>' + d.warnings + '</strong> da valutare</p>' : '<p style="color:var(--good)"><strong>Nessun problema trovato.</strong></p>')
-      + d.checks.map(c => '<details style="border:1px solid var(--border-soft);border-radius:8px;margin-bottom:8px;padding:8px 12px"><summary style="cursor:pointer"><span style="color:' + COL[c.severity] + ';font-weight:700">' + LAB[c.severity] + '</span> &nbsp;' + escapeHtml(c.title) + ' <strong>(' + c.count + ')</strong></summary><div style="color:var(--text-dim);font-size:12px;margin:6px 0">' + escapeHtml(c.hint) + '</div><div class="mono" style="font-size:12px;line-height:1.7;column-count:2">' + c.items.map(escapeHtml).join('<br>') + (c.count > c.items.length ? '<br>&hellip; e altri ' + (c.count - c.items.length) : '') + '</div></details>').join('');
-  }catch(err){ document.getElementById('qBody').textContent = 'Impossibile eseguire i controlli.'; }
-}
-document.getElementById('qualityBtn').addEventListener('click', openQuality);
 document.getElementById('dirtyPill').style.cursor = 'pointer';
 document.getElementById('dirtyPill').title = 'Clicca per vedere l\'elenco delle modifiche fatte in locale';
 

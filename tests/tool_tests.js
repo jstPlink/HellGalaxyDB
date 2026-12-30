@@ -145,7 +145,7 @@ before(async () => {
     for (const raw of rows) { const e = sheet.normalizeEntityRow(raw, headers); if (e) { const j = JSON.stringify(e); ins.run(e['(ID)'], j, j, new Date().toISOString()); } }
     // qui le entità ritirate restano: i test lavorano sull'elenco completo (il ritiro ha il suo test, T73)
     tdb.exec('CREATE TABLE IF NOT EXISTS retired_done (id TEXT PRIMARY KEY, at TEXT NOT NULL)');
-    for (const id of JSON.parse(fs.readFileSync(path.join(ROOT, 'data', 'retired_entities.json'), 'utf8')).retired) tdb.prepare('INSERT OR IGNORE INTO retired_done (id, at) VALUES (?, ?)').run(id, 'test');
+    for (const id of JSON.parse(fs.readFileSync(path.join(ROOT, 'data', 'retired_entities.json'), 'utf8')).retired.concat(JSON.parse(fs.readFileSync(path.join(ROOT, 'data', 'retired_entities.json'), 'utf8')).removed)) tdb.prepare('INSERT OR IGNORE INTO retired_done (id, at) VALUES (?, ?)').run(id, 'test');
     tdb.close();
   }
   await startMockMcp();
@@ -1740,7 +1740,7 @@ test('T70 Entities, Modules, Cargo/Loot e Items con Unreal: confronto per sezion
   try {
     const FOUR = ['entities', 'modules', 'cargo', 'items'], prev4 = () => prev(FOUR); let d = await prev4();
     assert.deepEqual(d.diffs.filter(x => x.side === 'app' || x.side === 'both').filter(x => x.kind !== 'entities'), []);
-    assert.deepEqual([d.parts.map(p => p.area), d.absent, d.invalid], [['entities', 'modules', 'cargo', 'items'], [], []]); assert.ok(d.compared > 3000);
+    assert.deepEqual([d.parts.map(p => p.area), d.absent, d.invalid], [['entities', 'modules', 'cargo', 'items'], [], []]); assert.ok(d.compared > 2500, String(d.compared));
     const start = d.diffs.length; assert.equal(start, 0, JSON.stringify(d.diffs.slice(0, 3)));
     await api('PUT', '/api/entities/' + encodeURIComponent(E), { fields: { BasePrice: '4321' } }, AUTH);
     ue['EDA_' + E].label = 'Nome da Unreal'; ue['SMDA_' + M].hull_integrity = 77; ue['LDA_' + C].attractable = !ue['LDA_' + C].attractable; ue['EDA_' + E].icon = { other: 'MaterialInstance X' };
@@ -1785,6 +1785,7 @@ test('T72 Identities: widget e RPB modificabili, con limiti e ripristino', async
 test('T73 entità mai usate: tolte una volta sola, ripristinabili, le decisioni di Plinio restano', async () => {
   const U = JSON.parse(fs.readFileSync(path.join(ROOT, 'data', 'retired_entities.json'), 'utf8')), all = [...U.retired, ...U.doubt, ...U.used];
   assert.deepEqual([U.retired.length, new Set(all).size], [74, all.length]);
+  assert.deepEqual([U.removed.length, U.aside.length, new Set([...U.retired, ...U.removed, ...U.aside]).size], [21, 19, 114]); // tolte e messe da parte da Plinio, mai in due elenchi
   assert.ok(!U.retired.some(id => /StationSupply/.test(id) || ['MOD08-Gun_M', 'MOD20-Blades', 'MOD66-BladeGatling', 'MOD68-HeliconEngine'].includes(id)));
   const { DatabaseSync } = require('node:sqlite'), db = new DatabaseSync(':memory:'), J = '{"(ID)":"A"}';
   db.exec("CREATE TABLE entities (id TEXT PRIMARY KEY, current_json TEXT, original_json TEXT, updated_at TEXT); CREATE TABLE modules_sheet (id TEXT PRIMARY KEY, section TEXT, ord INTEGER, current_json TEXT, original_json TEXT, updated_at TEXT); CREATE TABLE sheet_rows (tab TEXT, id TEXT, section TEXT, ord INTEGER, current_json TEXT, original_json TEXT, updated_at TEXT)");

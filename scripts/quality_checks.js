@@ -10,7 +10,9 @@ const isNum = v => /^-?\d+(\.\d+)?$/.test(String(v ?? '').trim());
 const MAX = 40;
 // Punti già decisi da Plinio: non sono avvisi. Le Station Supply restano tutte; quattro moduli restano senza mesh (mancano anche in Unreal).
 const NO_MESH_OK = ['MOD08-Gun_M', 'MOD20-Blades', 'MOD66-BladeGatling', 'MOD68-HeliconEngine'];
-const decided = (code, item) => { const id = String(item).split(/ → | = | \(/)[0]; return (/^COL-StationSupply_/.test(id) && ['ent-label', 'ent-icon', 'unreal-zero'].includes(code)) || (NO_MESH_OK.includes(id) && ['mod-no-mesh', 'unreal-zero'].includes(code)); };
+const ASIDE = require('../data/retired_entities.json').aside;
+const NO_KEY_OK = ['MOD66-BladeGatling', 'SBDY01-SuperEagle', 'SonicMatterCollector_S'];
+const decided = (code, item) => { const id = String(item).split(/ → | = | \(/)[0]; return (ASIDE.includes(id) && ['ent-icon', 'unreal-zero', 'module-no-row'].includes(code)) || (/^BoosterGenerator_/.test(id) && code === 'ent-icon') || (NO_KEY_OK.includes(id) && ['loc-label-key', 'loc-desc-key'].includes(code)) || (/^COL-StationSupply_/.test(id) && ['ent-label', 'ent-icon', 'unreal-zero'].includes(code)) || (NO_MESH_OK.includes(id) && ['mod-no-mesh', 'unreal-zero'].includes(code)); };
 
 // data: { entities:[json], modules:[json], modEff:{id:{StaticMesh:{v}}}, cargo:[json], items:[json], locKeys:Set|null, locEnglish:Map|null, links:{id:{tag}} }
 function runChecks(data) {

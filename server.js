@@ -699,8 +699,10 @@ const rowsAdmin = require('./scripts/rows_admin')({ db, sendJson, readJsonBody, 
 // Controllo d'uso in Unreal del 2026-12-30: le entità mai usate escono dall'app; quelle usate solo per nome non valgono "0 utilizzi".
 const USAGE = JSON.parse(fs.readFileSync(path.join(__dirname, 'data', 'retired_entities.json'), 'utf8'));
 rowsAdmin.retire(USAGE.retired);
+rowsAdmin.retire(USAGE.removed, 'tolta su richiesta di Plinio'); // alcune sono usate in Unreal: escono solo dall'app
 function entityLinks() {
   const links = {}; for (const l of db.prepare('SELECT id, data_json FROM entity_links').all()) { const v = JSON.parse(l.data_json); links[l.id] = v.tag === 'zero-usi' && USAGE.used.includes(l.id) ? { ...v, tag: 'in-uso' } : v; }
+  for (const id of USAGE.aside) links[id] = { ...links[id], aside: true }; // "Non usati o da parte" nelle pagine del DATABASE
   return links;
 }
 // Replica automatica verso il server (solo righe cambiate): ogni modifica fatta in locale arriva anche sul server (HG_REMOTE_URL).
