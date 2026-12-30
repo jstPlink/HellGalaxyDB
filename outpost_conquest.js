@@ -63,6 +63,25 @@ function ocEventHtml(c, i, j, step){
     + (step.candidates.length > 1 ? '<button type="button" class="btn ghost small oc-end" data-oc="delevent" data-i="' + i + '" data-j="' + j + '">Togli evento</button>' : '') + '</div>'
     + (c.targets ? c.targets.map((x, k) => ocTargetHtml(x, i, j, k)).join('') + (open ? ocPickerHtml(i, j, t.role, c.targets) : '<button type="button" class="btn ghost small" data-oc="openpick" data-i="' + i + '" data-j="' + j + '">+ Aggiungi bersaglio</button>') : '<p class="oc-dim">Conta i nemici distruttibili presenti nel raggio in quel momento: vanno eliminati tutti.</p>') + '</div>';
 }
+// Esito dell'ultimo confronto con Unreal per l'avamposto mostrato; si azzera quando la catena cambia.
+let ocUe = null; // { id, steps, busy, error, r }
+const OC_UE = { assente: 'In Unreal questa catena non c\'è ancora.', uguale: 'La catena in Unreal è uguale a questa.', diversa: 'La catena in Unreal è diversa da questa.' };
+function ocUnrealHtml(o){
+  const u = ocUe; if(!u || u.id !== o.id || u.steps !== JSON.stringify(o.steps)) return '';
+  const box = (t, more = '') => '<div class="oc-problems" style="margin-bottom:12px">' + t + more + '</div>';
+  if(u.busy) return box('Leggo il livello da Unreal&hellip;');
+  if(u.error) return box('<b>Unreal:</b> ' + escapeHtml(u.error));
+  const r = u.r;
+  return box((r.written ? '<b>Catena scritta in Unreal, non ancora salvata.</b> Per tenerla premi Ctrl+Maiusc+S nell\'Editor. ' : OC_UE[r.state] + ' ')
+    + (r.assigned ? 'È collegata all\'avamposto nel livello: cambiarla cambia il gioco.' : 'Non è collegata all\'avamposto nel livello: il gioco per ora non la usa.')
+    + (r.problems.length ? '<ul>' + r.problems.map(p => '<li>' + escapeHtml(p) + '</li>').join('') + '</ul>' : ''),
+    r.state !== 'uguale' && !r.problems.length ? '<div style="margin-top:8px"><button type="button" class="btn primary small" data-oc="unrealsend">Invia a Unreal</button></div>' : '');
+}
+async function ocUnreal(apply){
+  const o = ocCurrent(), me = ocUe = { id: o.id, steps: JSON.stringify(o.steps), busy: true }; ocRender();
+  try{ me.r = await ueCall('/api/outpost-conquest/' + encodeURIComponent(o.id) + '/unreal', { apply }); }catch(err){ me.error = err.message; }
+  me.busy = false; if(ocUe === me) ocRender();
+}
 function ocRender(){
   const el = document.getElementById('panel-outpost'), o = ocCurrent();
   if(!o){ el.innerHTML = '<p class="oc-dim">Nessun avamposto.</p>'; return; }
@@ -72,8 +91,9 @@ function ocRender(){
     + '<button type="button" class="btn ghost small" data-oc="new">+ Nuovo avamposto</button></div>'
     + '<div class="oc-head"><div><h3 class="mono">' + escapeHtml(o.id) + '</h3><p class="oc-dim">I passi si completano in ordine. Al caricamento del livello, ogni gruppo casuale sceglie uno dei suoi eventi. Finita la catena, l\'avamposto si può conquistare.</p></div><div class="oc-row">'
     + (ocDirty(o) && o.base ? '<button type="button" class="btn ghost small" data-oc="revert">Svuota la catena</button>' : '') + (o.base ? '' : '<button type="button" class="btn danger small" data-oc="delete">Elimina avamposto</button>')
-    + '<button type="button" class="btn primary small" data-oc="export"' + (probs.length ? ' disabled title="Completa prima la catena"' : '') + '>Esporta JSON per Unreal</button></div></div>'
-    + (probs.length ? '<div class="oc-problems"><b>Da completare</b><ul>' + probs.map(p => '<li>' + escapeHtml(p) + '</li>').join('') + '</ul></div>' : '<div class="oc-ok">Catena completa: si può esportare.</div>')
+    + '<button type="button" class="btn primary small" data-oc="export"' + (probs.length ? ' disabled title="Completa prima la catena"' : '') + '>Esporta JSON</button> <button type="button" class="btn go small" data-oc="unreal"' + (probs.length ? ' disabled title="Completa prima la catena"' : ' title="Serve il livello dell\'avamposto aperto nell\'Editor"') + '>Confronta con Unreal</button></div></div>'
+    + ocUnrealHtml(o)
+    + (probs.length ? '<div class="oc-problems"><b>Da completare</b><ul>' + probs.map(p => '<li>' + escapeHtml(p) + '</li>').join('') + '</ul></div>' : '<div class="oc-ok">Catena completa: si può inviare a Unreal.</div>')
     + '<ol class="oc-steps">' + o.steps.map((s, i) => '<li class="oc-step"><div class="oc-row oc-steph"><b>Passo ' + (i + 1) + '</b><select class="selbox" data-oc="mode" data-i="' + i + '" title="Modo del passo"><option value="0"' + (s.randomPool ? '' : ' selected') + '>Evento fisso</option><option value="1"' + (s.randomPool ? ' selected' : '') + '>Uno a caso tra più eventi</option></select>'
       + '<span class="oc-end"><button type="button" class="btn ghost small" data-oc="up" data-i="' + i + '"' + (i ? '' : ' disabled') + ' title="Sposta su">&uarr;</button> <button type="button" class="btn ghost small" data-oc="down" data-i="' + i + '"' + (i < n - 1 ? '' : ' disabled') + ' title="Sposta giù">&darr;</button> <button type="button" class="btn ghost small" data-oc="delstep" data-i="' + i + '">Togli passo</button></span></div>'
       + s.candidates.map((c, j) => (j ? '<div class="oc-or">oppure</div>' : '') + ocEventHtml(c, i, j, s)).join('')
@@ -106,6 +126,8 @@ async function ocAction(t){
   const ev = type => type === 'ClearEnemiesInRadius' ? { type, radius: 0, completionEvent: '' } : { type, targets: [], completionEvent: '' };
   const move = d => { ocUi.picker = null; const [s] = steps.splice(i, 1); steps.splice(i + d, 0, s); return ocSave(steps); };
   if(a === 'sel'){ ocUi.sel = t.dataset.id; ocUi.picker = null; return ocRender(); }
+  if(a === 'unreal') return ocUnreal(false);
+  if(a === 'unrealsend'){ if(ocUe.r.assigned && !confirm('Questa catena è collegata al livello: inviarla cambia il gioco. Continuare?')) return; return ocUnreal(true); }
   if(a === 'openpick'){ ocUi.picker = [i, j]; ocUi.search = ''; ocRender(); return document.getElementById('ocPickSearch').focus(); }
   if(a === 'closepick'){ ocUi.picker = null; return ocRender(); }
   if(a === 'pickall'){ ocUi.all = t.checked; return ocRender(); }

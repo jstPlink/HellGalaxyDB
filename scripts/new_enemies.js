@@ -19,7 +19,7 @@
 //   PUT    /api/factions/:id               {fields: Name, Color, Icon, IconTint}
 //   POST   /api/factions/:id/revert e /api/factions/reset-all
 // I dati si aggiornano con scripts/import_new_enemies.js.
-// Non scrive su Unreal.
+// Il collegamento con Unreal è in scripts/unreal_enemies.js.
 'use strict';
 const fs = require('fs');
 const path = require('path');
@@ -114,7 +114,12 @@ const FIELDS = [
     { key: 'VisibleTime', label: 'Visibile (s)', group: 'Visibilità', min: 0, def: 3, help: 'Si alterna con Invisibile, con una variazione del 20%' },
     { key: 'InvisibleTime', label: 'Invisibile (s)', group: 'Visibilità', min: 0, def: 2 },
     { key: 'HitVisibleTime', label: 'Dopo un colpo (s)', group: 'Visibilità', min: 0, def: 1, help: 'Quanto resta visibile dopo un colpo ricevuto' },
-    { key: 'HiddenOpacity', label: 'Opacità da nascosto', group: 'Visibilità', min: 0, max: 1, pct: true, def: 0, help: '0% = sparisce del tutto. In Unreal sta nel Blueprint, non nel Data Asset' },
+    { key: 'HiddenOpacity', label: 'Opacità da nascosto', group: 'Visibilità', min: 0, max: 1, pct: true, def: 0, help: 'Quanto si vede durante il tempo Invisibile. Per farlo sparire del tutto ogni tanto: Sparizione, in Abilities' },
+    // abilità Sparizione (struct Vanish nel C++): si regola nella pagina Abilities
+    { key: 'VanishEnabled', label: 'Attiva', group: 'Sparizione', ability: true, bool: true, def: false, help: 'sì = ogni tanto il fantasma sparisce. Un attacco, un colpo o il radar lo fanno tornare' },
+    { key: 'VanishInterval', label: 'Intervallo (s)', group: 'Sparizione', ability: true, min: 0.1, def: 8, help: 'Dalla fine di una sparizione alla successiva, con una variazione del 20%' },
+    { key: 'VanishDuration', label: 'Durata (s)', group: 'Sparizione', ability: true, min: 0.1, def: 1.5, help: 'Tempo da sparito, dopo una dissolvenza di mezzo secondo' },
+    { key: 'VanishOpacity', label: 'Opacità da sparito', group: 'Sparizione', ability: true, min: 0, max: 1, pct: true, def: 0, help: '0% = non si vede per niente' },
   ]),
   ...only(ALL, [
     { key: 'MaxSpeed', label: 'Velocità (cm/s)', group: 'Movimento', min: 1, def: 1800 },

@@ -682,9 +682,11 @@ const tabsHandler = require('./scripts/tabs_server')({ db, sendJson, readJsonBod
 // Quest, passi e archetipi dei nemici (schede DATABASE › Quest ed Enemies)
 const questEnemy = require('./scripts/quest_enemy').create({ db, sendJson, readJsonBody });
 // Catene di eventi per la conquista degli avamposti (scheda DATABASE › Outpost Conquest)
-const outpostConquest = require('./scripts/outpost_conquest').create({ db, sendJson, readJsonBody });
+const outpostConquest = require('./scripts/outpost_conquest').create({ db, sendJson, readJsonBody, bridge: unreal });
 // Nemici semplificati, un Data Asset per nave (scheda DATABASE › New Enemies)
 const newEnemies = require('./scripts/new_enemies').create({ db, sendJson, readJsonBody });
+// Confronto e invio dei pawn semplificati a Unreal (via agente): va creato dopo le tabelle di new_enemies.
+const unrealEnemies = require('./scripts/unreal_enemies').create({ db, sendJson, readJsonBody, bridge: unreal });
 // Righe nuove/eliminate dall'app (ENTITIES, MODULES, CARGO/LOOT, ITEMS)
 const translations = require('./scripts/translations')({ db, sendJson, readJsonBody });
 const unlockConditions = require('./scripts/unlock_conditions')({ db, sendJson, readJsonBody });
@@ -720,6 +722,7 @@ const CHANGE_LABELS = [[/^\/api\/import\/(bundle|delta)/, 'i dati (inviati dall\
 function recordChange(req, urlPath, queryString, status) {
   if (status >= 400 || req.method === 'GET') return;
   if (/^\/api\/(agent|project-update|unreal|users|remote)\b/.test(urlPath) || /^\/api\/sync\/unreal/.test(urlPath)) return;
+  if (/\/unreal(\/preview)?$/.test(urlPath)) return; // confronti con Unreal: l'app non cambia
   if (/^\/api\/sync\/pull/.test(urlPath) && !/(^|&)apply=1/.test(queryString || '')) return; // anteprima: nessuna modifica
   const lab = CHANGE_LABELS.find(([re]) => re.test(urlPath));
   const idMatch = urlPath.match(/^\/api\/[a-z-]+(?:\/[a-z]+)?\/([^/]+)/);
@@ -976,6 +979,7 @@ const server = http.createServer(async (req, res) => {
 
     if (await questEnemy(req, res, urlPath)) return;
     if (await outpostConquest(req, res, urlPath)) return;
+    if (await unrealEnemies(req, res, urlPath)) return;
     if (await newEnemies(req, res, urlPath)) return;
 
     if (urlPath === '/api/enemies' && req.method === 'GET') {

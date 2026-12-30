@@ -7,8 +7,12 @@
 //   POST   /api/outpost-conquest/:id/revert     torna alla catena originale (vuota)
 //   DELETE /api/outpost-conquest/:id            solo per gli avamposti aggiunti dall'app
 //   GET    /api/outpost-conquest/:id/export     JSON per lo script di import dell'Editor (409 se incompleta)
-// Non scrive su Unreal: il JSON viene importato a parte (OutpostConquestEvents_Plan.md nel progetto Unreal).
+//   POST   /api/outpost-conquest/:id/unreal     {apply}   confronta con il Data Asset in Unreal (via agente); con apply lo scrive in memoria
+// Il Data Asset non viene mai assegnato all'avamposto nel livello: finché non lo è, il gioco non cambia (OutpostConquestEvents_Plan.md nel progetto Unreal).
 'use strict';
+const fs = require('fs');
+const path = require('path');
+const PY = path.join(__dirname, 'unreal', 'outpost_sync.py');
 
 const TARGET_TYPES = { DestroyTurrets: 'Turret', DestroyGenerators: 'Generator', InteractWithObjects: 'Interactable' };
 const TYPES = [...Object.keys(TARGET_TYPES), 'ClearEnemiesInRadius'];
@@ -72,7 +76,19 @@ function problems(steps, identity) {
   return [...new Set(out)];
 }
 
-function create({ db, sendJson, readJsonBody }) {
+// Catena nell'app contro Data Asset di Unreal, tramite l'agente. state: assente | uguale | diversa.
+async function syncUnreal(bridge, chain, apply) {
+  const code = `${fs.readFileSync(PY, 'utf8').replace(/\s+$/, '')}\n\nrun(${JSON.stringify(Buffer.from(JSON.stringify(chain), 'utf8').toString('base64'))}, apply=${apply ? 'True' : 'False'})\n`;
+  const r = await bridge.execPython(code, { timeoutMs: 120000 });
+  if (!r.success) throw new bridge.UnrealError('Errore Python nell\'Editor: ' + (r.stderr || r.output).slice(0, 400));
+  const o = bridge.lastJsonLine(r.output);
+  if (o.error === 'play') throw new bridge.UnrealError('In Unreal è in corso un Play: fermalo e riprova. Non ho scritto nulla.', 409, 'play');
+  if (o.error === 'level') throw new bridge.UnrealError(`${chain.outpostActor} non è nel livello aperto (${o.level || 'nessuno'}): apri in Unreal il livello dell'avamposto, per esempio 01-InsectKiss, e riprova.`, 409, 'level');
+  if (o.error) throw new bridge.UnrealError('Errore nell\'Editor: ' + o.error);
+  return { ...o, state: !o.unreal ? 'assente' : JSON.stringify(o.unreal) === JSON.stringify(o.app) ? 'uguale' : 'diversa' };
+}
+
+function create({ db, sendJson, readJsonBody, bridge }) {
   const isNew = !db.prepare("SELECT 1 FROM sqlite_master WHERE type='table' AND name='outpost_conquest'").get();
   db.exec('CREATE TABLE IF NOT EXISTS outpost_conquest (id TEXT PRIMARY KEY, current_json TEXT NOT NULL, original_json TEXT NOT NULL, updated_at TEXT NOT NULL)');
   const now = () => new Date().toISOString();
@@ -111,7 +127,7 @@ function create({ db, sendJson, readJsonBody }) {
       else { add(id, false); sendJson(res, 200, payload()); }
       return true;
     }
-    const m = urlPath.match(/^\/api\/outpost-conquest\/([^/]+)(\/revert|\/export)?$/);
+    const m = urlPath.match(/^\/api\/outpost-conquest\/([^/]+)(\/revert|\/export|\/unreal)?$/);
     if (!m) return false;
     const id = decodeURIComponent(m[1]), row = get(id);
     if (!row) { sendJson(res, 404, { error: 'avamposto non trovato: ' + id }); return true; }
@@ -120,6 +136,12 @@ function create({ db, sendJson, readJsonBody }) {
     if (m[2] === '/export' && req.method === 'GET') {
       const p = problems(cur.steps, identity);
       if (p.length) sendJson(res, 409, { error: 'catena incompleta', problems: p }); else sendJson(res, 200, exportChain(cur));
+      return true;
+    }
+    if (m[2] === '/unreal' && req.method === 'POST') {
+      const p = problems(cur.steps, identity), apply = (await readJsonBody(req)).apply === true;
+      if (p.length) { sendJson(res, 409, { error: 'Completa prima la catena.', problems: p }); return true; }
+      try { sendJson(res, 200, await syncUnreal(bridge, exportChain(cur), apply)); } catch (e) { sendJson(res, e.status || 500, { error: e.message, code: e.code || '' }); }
       return true;
     }
     if (m[2] === '/revert' && req.method === 'POST') { save(JSON.parse(row.original_json)); return true; }

@@ -107,7 +107,7 @@ function stylesFile(src) {
 
 const snake = k => k.replace(/^b(?=[A-Z])/, '').replace(/([a-z])([A-Z])/g, '$1_$2').toLowerCase(); // nome del C++ -> chiave di pawn.json
 const attack = a => Object.fromEntries(ATTACK_FIELDS.map(f => [f.key, a[snake(f.key)]]));
-const LATER = ['AttackFrequency', 'bRepeatPasses', 'RetreatScale', 'FormationSpacing', 'SpawnDistance', 'AttackPause', 'HiddenOpacity']; // campi della v0.2.28: le letture più vecchie non li hanno
+const LATER = ['AttackFrequency', 'bRepeatPasses', 'RetreatScale', 'FormationSpacing', 'SpawnDistance', 'AttackPause', 'HiddenOpacity', 'VanishEnabled', 'VanishInterval', 'VanishDuration', 'VanishOpacity']; // campi della v0.2.28 e v0.2.29: le letture più vecchie non li hanno
 const NOT_STATS = ['Name', 'Faction', 'bAlwaysHostileToPlayer', 'BodyType', 'SpecialAttacks', 'RocketWeapon', 'CombatStyle', 'EngineSound', 'EngineVolume', 'EngineSoundDistance', 'TrailEffect', 'LootRule'];
 // Righe di data/new_enemies.json: i pawn letti sostituiscono i propri valori, le righe non lette restano come sono.
 function enemyRows(src, styles, prev, oldIds, warn = () => {}) {

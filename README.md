@@ -264,3 +264,6 @@ Sul PC dove lavori con l'Editor Unreal: nell'app clic su **"Agente: non connesso
 
 ## Sincronizzazione a due vie (v0.2.8)
 Lavori in locale come se fossi sul server: le tue modifiche arrivano al server e quelle dei colleghi arrivano da te (ogni 20 secondi), sempre solo le righe cambiate. Se la stessa riga è cambiata da entrambe le parti compare un avviso rosso su **Impostazioni → Sincronizzazione con il server**: scegli "Mantieni la mia" o "Prendi quella del server". Il commit/push serve solo per le novità del codice, non per i dati. In Impostazioni ci sono anche i **backup** del database (giornalieri alle 03:00, a mano, e prima di ogni "Applica su Unreal"). Il pulsante rosso **Da risolvere** elenca gli errori dei dati.
+
+## Pawn e avamposti collegati a Unreal (v0.2.29)
+Con l'agente avviato e l'Editor aperto, senza Play: modifica i valori nell'app, premi **Confronta con Unreal**, scegli cosa inviare o prendere e conferma. I valori arrivano nell'Editor ma non sono salvati: per tenerli premi Ctrl+Maiusc+S. In Outpost Conquest serve aperto il livello dell'avamposto; la catena inviata non cambia il gioco finché non viene collegata al livello.

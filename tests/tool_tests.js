@@ -53,6 +53,7 @@ const ITEMS_FIXTURE = [
 const MCP_PORT = 18938;
 const mcpCalls = [];
 let mcpSse = false;
+let mcpSync = null; // (payload, apply) -> risposta di enemies_sync.py o outpost_sync.py
 let mcpReadItems = [];
 let mcpModulesItems = [];
 let mcpTabItems = {};
@@ -74,6 +75,10 @@ function startMockMcp() {
       if (m.method === 'notifications/initialized') { res.writeHead(202); return res.end(); }
       if (m.method === 'tools/call') {
         mcpCalls.push({ session: req.headers['mcp-session-id'], name: m.params.name, args: m.params.arguments });
+        if (/Pawn semplificati e Combat Styles|Outpost Conquest \(v0\.2\.29\)/.test(m.params.arguments.code) && mcpSync) {
+          const c = /run\("([^"]+)", apply=(True|False)\)\s*$/.exec(m.params.arguments.code);
+          return send({ jsonrpc: '2.0', id: m.id, result: { content: [{ type: 'text', text: JSON.stringify({ success: true, output: JSON.stringify(mcpSync(JSON.parse(Buffer.from(c[1], 'base64').toString('utf8')), c[2] === 'True')), saved_packages: [] }) }] } });
+        }
         if (m.params.arguments.code.includes("FOLDERS = {'cargo'")) {
           const kind = /read\("(\w+)"\)\s*$/.exec(m.params.arguments.code)[1];
           return send({ jsonrpc: '2.0', id: m.id, result: { content: [{ type: 'text', text: JSON.stringify({ success: true, output: JSON.stringify({ read: mcpTabItems[kind] || [] }), saved_packages: [] }) }] } });
@@ -1346,7 +1351,7 @@ test('T56 nuovi nemici: seme, formule dei grafici, limiti, copia, eliminazione, 
   // creature: attacco migliore fra quelli possibili alla stessa distanza; il raggio colpisce 5 volte al secondo; i fantasmi non hanno minaccia
   const byId = id => r.json.items.find(x => x.id === id), dps = (id, n) => Math.round(neStats(byId(id), 1, n).dps);
   assert.deepEqual([dps('CR_Murena_A10'), dps('CR_Zanion_A10', 2), dps('CR_Druimo_B40', 4), neStats(byId('GH_Mask_A10')).threatIndex], [800, 571, 372, null]);
-  assert.deepEqual(['RD_A', 'CR_A', 'GH_A'].map(k => fieldsOf(k).length), [29, 32, 33]);
+  assert.deepEqual(['RD_A', 'CR_A', 'GH_A'].map(k => fieldsOf(k).length), [29, 32, 37]);
   for (const k of ['RD_A', 'CR_A', 'GH_A']) assert.equal(new Set(fieldsOf(k).map(f => f.key)).size, fieldsOf(k).length, 'un campo una volta sola per tipo');
   assert.deepEqual(r.json.items.map(x => x.id + ' ' + x.Name).sort(), ['CR_Druimo_B40 Gunlaxy', 'CR_Locust_A10 Locust', 'CR_Murena_A10 Moray', 'CR_SuperZanion_A10 Mutated Zanion', 'CR_Zanion_A10 Zanion', 'GH_Mask_A10 Alter Mask', 'GH_Spider_A10 Alter Crawler', 'RD_Batiki_B40 Gamma Batiki', 'RD_Batiki_B50 Beta Batiki', 'RD_Batiki_B60 Alpha Batiki', 'RD_EmpireTutorial_A10 Drone', 'RD_EWas_A10 Light E-Was', 'RD_EWas_B40 Heavy E-Was', 'RD_EWas_A20 Iron E-Was', 'RD_EWas_B50 Gold E-Was', 'RD_Faceless Faceless', 'RD_Enemy_A10 Drone', 'RD_Enemy_A20 Raider Alterizzato', 'RD_Enemy_A30 Drone', 'RD_Enemy_B40 Alterized Wraith', 'RD_Gold_A10 Fleece', 'RD_Gold_A20 Midas', 'RD_Gold_B40 Kimya', 'RD_Iron_A10 Xipe', 'RD_Iron_B40 Ogun', 'RD_Iron_B50 Shara', 'RD_Jammer J??', 'RD_Oran Oran', 'RD_Reyton Reyton', 'RD_Semper Semper', 'RD_Tonath Tonath', 'RD_Ubique Ubique'].sort());
   assert.ok(!/['">](BP|DA)_/.test(fs.readFileSync(path.join(ROOT, 'new_enemies.js'), 'utf8')), 'in pagina solo l\'ID');
@@ -1560,4 +1565,90 @@ test('T64 Bottino: regole lette, una per ogni regola usata, nomi degli oggetti, 
   assert.deepEqual([by('RD_Batiki_B40'), by('RD_EWas_A10')].map(r => Math.round(nlSum(r) * 100)), [80, 100]);
   const d = lootFile({ pawns: [{ loot: { rule: '/Game/DA_CR_X', dropChance: 1, drops: [{ loot: '/Game/BP_ACS_Loot_COL-Gold', chance: 1, amount: [4, 2] }] } }, { loot: { rule: '/Game/DA_CR_X', drops: [] } }, { loot: { rule: null } }, {}] }, { 'COL-Gold': 'Oro' });
   assert.deepEqual(d.rules, [{ id: 'DA_CR_X', chance: 1, drops: [{ item: 'COL-Gold', name: 'Oro', chance: 1, min: 2, max: 4 }] }]);
+});
+
+test('T65 pawn e Unreal: confronto a tre, invio, lettura, permesso limitato a questi script', async () => {
+  const NEW = require('../scripts/new_enemies.js'), { equal, fromUnreal } = require('../scripts/unreal_enemies.js'), agent = require('../scripts/unreal_agent');
+  if (!mcp || !mcp.listening) await startMockMcp();
+  assert.ok(equal(0.1, 0.10000000149) && equal([1, null], [1, 5]) && !equal(5500, 5501) && !equal([1], [1, 2]));
+  assert.equal(fromUnreal({ options: ['Aggressive', 'HitAndRun'] }, 'HIT_AND_RUN'), 'HitAndRun');
+  assert.equal(fromUnreal({ options: ['HULL', 'GHOST'] }, 'ENT_DBT_HULL'), 'HULL');
+  // l'agente accetta senza HG_UE_ALLOW_WRITE solo le scritture di questi due script
+  const scripts = agent.loadScripts(), job = (f, call) => agent.validateJob(scripts.find(s => s.file === f).text + '\n\n' + call + '\n', { scripts });
+  for (const f of ['enemies_sync.py', 'outpost_sync.py']) assert.deepEqual([job(f, 'run("YQ==", apply=True)').write, job(f, 'run("YQ==", apply=True)').scoped], [true, true]);
+  for (const [f, c] of [['entities_push.py', 'run("YQ==", apply=True)'], ['delete_assets.py', 'delete("YQ==")'], ['producer_apply.py', 'run("YQ==", apply=True)']]) assert.deepEqual([job(f, c).write, job(f, c).scoped], [true, false], f);
+  // finto Editor: parte dai valori dell'app
+  const B = '/api/new-enemies', all = (await api('GET', B, null, AUTH)).json, st = (await api('GET', '/api/combat-styles', null, AUTH)).json;
+  assert.deepEqual(['VanishEnabled', 'VanishInterval', 'VanishDuration', 'VanishOpacity'].map(k => all.items.find(e => e.id === 'GH_Mask_A10')[k]), [true, 8, 1.5, 0]);
+  assert.equal((await api('PUT', B + '/GH_Mask_A10', { fields: { VanishInterval: 0 } }, AUTH)).status, 400, 'minimo 0,1');
+  const ue = { pawns: Object.fromEntries(all.items.map(e => [e.id, JSON.parse(JSON.stringify(e))])), styles: JSON.parse(JSON.stringify(st.items)) }; let play = false;
+  mcpSync = (p, apply) => {
+    if (apply && play) return { error: 'play' };
+    const o = { error: '', pawns: {}, styles: {}, extra: ['RD_Solo_A10'], missing: [], written: [], skipped: [], unsaved: [], not_dirty: [] };
+    for (const k of ['pawns', 'styles']) for (const it of p[k]) {
+      const cur = ue[k][it.id]; o[k][it.id] = cur ? Object.fromEntries((it.fields || []).map(f => [f, cur[f]])) : null;
+      for (const f in it.set || {}) { if (!equal(cur[f], it.was[f])) o.skipped.push({ id: it.id, key: f, reason: 'cambiato' }); else { cur[f] = it.set[f]; o.written.push({ id: it.id, key: f, value: cur[f] }); } }
+    }
+    return o;
+  };
+  try {
+    const prev = async () => (await api('POST', B + '/unreal/preview', {}, AUTH)).json, apply = b => api('POST', B + '/unreal/apply', b, AUTH);
+    let d = await prev();
+    assert.deepEqual([d.diffs, d.absent, d.extra], [[], [], ['RD_Solo_A10']]); assert.ok(d.compared > 500);
+    const A = 'RD_Iron_B40', C = all.items.find(e => (e.SpecialAttacks || []).length).id;
+    // modifica nell'app -> da inviare; in Unreal -> da prendere; in entrambi -> scelta
+    await api('PUT', B + '/' + A, { fields: { Integrity: 6000, MaxSpeed: 1900 } }, AUTH);
+    await api('PUT', '/api/combat-styles/Common', { fields: { FireRange: 15000 } }, AUTH);
+    ue.pawns[A].Shield = 4321; ue.pawns[A].MaxSpeed = 1700; ue.pawns[C].SpecialAttacks[0].Damage = 77;
+    d = await prev(); const side = Object.fromEntries(d.diffs.map(x => [x.id + '.' + x.key, x.side]));
+    assert.deepEqual(side, { [A + '.Integrity']: 'app', [A + '.Shield']: 'unreal', [A + '.MaxSpeed']: 'both', [C + '.SpecialAttacks']: 'unreal', 'Common.FireRange': 'app' });
+    const pick = k => d.diffs.filter(x => k.includes(x.key)).map(({ kind, id, key, was }) => ({ kind, id, key, was }));
+    play = true; let r = await apply({ send: pick(['Integrity']) }); assert.deepEqual([r.status, r.json.code], [409, 'play']); play = false;
+    r = await apply({ send: pick(['Integrity', 'MaxSpeed', 'FireRange']), take: pick(['Shield', 'SpecialAttacks']) });
+    assert.deepEqual([r.status, r.json.written.length, r.json.taken.length, r.json.skipped], [200, 3, 2, []]);
+    assert.deepEqual([ue.pawns[A].Integrity, ue.pawns[A].MaxSpeed, ue.styles.Common.FireRange], [6000, 1900, 15000]);
+    const now = (await api('GET', B, null, AUTH)).json.items; assert.equal(now.find(e => e.id === A).Shield, 4321); assert.equal(now.find(e => e.id === C).SpecialAttacks[0].Damage, 77);
+    assert.deepEqual((await prev()).diffs, []);
+    // dopo un invio la base è il valore inviato: una modifica successiva in Unreal si riconosce
+    ue.pawns[A].Integrity = 7000; d = await prev(); assert.deepEqual(d.diffs.map(x => [x.key, x.side]), [['Integrity', 'unreal']]);
+    // valore cambiato in Unreal dopo il confronto: non si sovrascrive
+    ue.pawns[A].Integrity = 7500; r = await apply({ send: pick(['Integrity']) }); assert.deepEqual([r.json.written.length, r.json.skipped.length, ue.pawns[A].Integrity], [0, 1, 7500]);
+    // valori non ammessi e richieste sbagliate
+    ue.pawns[A].Integrity = -5; d = await prev(); r = await apply({ take: pick(['Integrity']) }); assert.equal(r.json.skipped.length, 1);
+    for (const bad of [{ send: [{ kind: 'x', id: A, key: 'Integrity', was: 1 }] }, { send: [{ kind: 'pawn', id: 'Boh', key: 'Integrity', was: 1 }] }, { take: [{ kind: 'pawn', id: A, key: 'Name', was: 'x' }] }]) assert.equal((await apply(bad)).status, 400);
+    delete ue.pawns[A]; assert.deepEqual((await prev()).absent, [A]);
+    assert.ok((await api('GET', '/api/history?q=' + A, null, AUTH)).json.items.some(h => h.field === 'Shield' && h.new === '4321'), 'il valore preso da Unreal è in Cronologia');
+  } finally { mcpSync = null; await api('POST', B + '/reset-all', null, AUTH); await api('POST', '/api/combat-styles/reset-all', null, AUTH); }
+});
+
+test('T66 Outpost Conquest e Unreal: catena incompleta, livello non aperto, confronto e invio', async () => {
+  const U = '/api/outpost-conquest/Conquest_Actor_Iron_Outpost_B', go = apply => api('POST', U + '/unreal', { apply }, AUTH);
+  if (!mcp || !mcp.listening) await startMockMcp();
+  assert.equal((await go(false)).status, 409, 'catena vuota: non si invia');
+  const obj = (await api('GET', '/api/identities', null, AUTH)).json.items.find(r => r.UtilizzoInEditor === 'utilizzato' && r.Type === 'INTERACTABLE').id;
+  await api('PUT', '/api/identities/' + encodeURIComponent(obj), { fields: { RuoloOutpost: 'Interactable' } }, AUTH);
+  await api('PUT', U, { fields: { steps: [{ randomPool: false, candidates: [{ type: 'InteractWithObjects', targets: [{ identity: obj }] }] }] } }, AUTH);
+  let saved = null, error = 'level'; const seen = [];
+  mcpSync = (p, apply) => { seen.push([p.outpostActor, apply]); const app = [{ random: false, events: p.steps[0].candidates }]; if (apply && !error) saved = app; return { error, level: 'L_Prova', problems: [], app, unreal: saved, assigned: false, written: apply && !error, unsaved: apply }; };
+  try {
+    let r = await go(false); assert.deepEqual([r.status, r.json.code], [409, 'level']); assert.match(r.json.error, /L_Prova/);
+    error = ''; r = await go(false); assert.deepEqual([r.json.state, r.json.written], ['assente', false]);
+    r = await go(true); assert.deepEqual([r.json.state, r.json.written, r.json.assigned], ['uguale', true, false]);
+    assert.deepEqual(seen.at(-1), ['Conquest_Actor_Iron_Outpost_B', true]);
+  } finally { mcpSync = null; await api('POST', U + '/revert', null, AUTH); await api('POST', '/api/identities/reset-all', null, AUTH); }
+});
+
+test('T67 porta dell\'Editor: se la prima non risponde si passa alla seconda, anche a sessione aperta', async () => {
+  const http = require('node:http'), code = `process.env.HG_UE_MCP_PORTS = '18947,18948'; delete process.env.HG_UE_MCP_URL;
+    const b = require(${JSON.stringify(path.join(ROOT, 'scripts', 'unreal_bridge.js'))});
+    (async () => { const out = []; for (let i = 0; i < 2; i++) { out.push(b.MCP_URL()); out.push((await b.ping({ direct: true })).url); process.send(out); await new Promise(r => process.once('message', r)); } process.exit(0); })().catch(e => { process.send({ error: e.message }); process.exit(1); });`;
+  const open = port => new Promise(ok => { const s = http.createServer((q, r) => { let t = ''; q.on('data', c => t += c); q.on('end', () => { const m = JSON.parse(t); r.writeHead(200, { 'Content-Type': 'application/json', 'Mcp-Session-Id': 's' + port });
+    r.end(JSON.stringify({ jsonrpc: '2.0', id: m.id, result: m.method === 'tools/call' ? { content: [{ type: 'text', text: JSON.stringify({ success: true, output: '{"engine":"x"}' }) }] } : {} })); }); }); s.listen(port, '127.0.0.1', () => ok(s)); });
+  let srv = await open(18948);
+  const p = spawn(process.execPath, ['-e', code], { stdio: ['ignore', 'ignore', 'ignore', 'ipc'] }), msg = () => new Promise(r => p.once('message', r));
+  try {
+    assert.deepEqual(await msg(), ['http://127.0.0.1:18947/mcp', 'http://127.0.0.1:18948/mcp']);
+    srv.closeAllConnections(); await new Promise(r => srv.close(r)); srv = await open(18947);
+    const next = msg(); p.send('avanti'); assert.equal((await next)[3], 'http://127.0.0.1:18947/mcp', 'Editor riaperto sull\'altra porta');
+  } finally { p.kill(); srv.closeAllConnections(); srv.close(); }
 });

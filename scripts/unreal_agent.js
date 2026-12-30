@@ -8,6 +8,7 @@
 // dell'app e quella dell'agente differiscono, il lavoro è rifiutato con un messaggio chiaro).
 // Scrittura: le operazioni che scrivono (delete, import_one, run con apply=True) sono eseguite solo se sul PC
 // dell'agente c'è HG_UE_ALLOW_WRITE=1, altrimenti rifiutate (il blocco sta sul PC dell'utente, non sul server).
+// Eccezione: SCOPED_WRITES (pawn semplificati e catene degli avamposti).
 //
 // Uso:  node scripts/unreal_agent.js     (configurazione in .env o variabili d'ambiente)
 //   HG_SERVER_URL   indirizzo dell'app (default http://localhost:8936)
@@ -31,6 +32,9 @@ const ITEM = `(?:[A-Za-z_]\\w*\\s*=\\s*)?${LIT}`;
 const CALL_RE = new RegExp(`^([a-z_]+)\\(\\s*(?:${ITEM}(?:\\s*,\\s*${ITEM})*)?\\s*\\)$`);
 const ALLOWED_FUNCS = new Set(['read', 'inventory', 'run', 'check', 'delete', 'export_all', 'import_one', 'export_batch']);
 const WRITE_FUNCS = new Set(['delete', 'import_one']);
+// Scritture consentite senza HG_UE_ALLOW_WRITE (richiesta dell'utente, 2026-12-30: collegare solo nemici e Outpost Conquest). Toccano solo i
+// Data Asset di SimplifiedEnemies e le catene degli avamposti, in memoria e senza salvare. Tutte le altre restano bloccate.
+const SCOPED_WRITES = new Set(['enemies_sync.py', 'outpost_sync.py']);
 
 function loadScripts() {
   return fs.readdirSync(SCRIPT_DIR).filter(f => f.endsWith('.py')).map(f => ({ file: f, text: norm(fs.readFileSync(path.join(SCRIPT_DIR, f), 'utf8')) }));
@@ -47,7 +51,7 @@ function validateJob(code, { pingCode, scripts = loadScripts() } = {}) {
     const m = CALL_RE.exec(call);
     if (!m || !ALLOWED_FUNCS.has(m[1])) return { ok: false, error: 'chiamata non consentita: ' + call.slice(0, 60) };
     const write = WRITE_FUNCS.has(m[1]) || /apply\s*=\s*True/.test(call);
-    return { ok: true, code: s.text + '\n\n' + call + '\n', write, what: s.file + ':' + m[1] };
+    return { ok: true, code: s.text + '\n\n' + call + '\n', write, scoped: SCOPED_WRITES.has(s.file) && m[1] === 'run', what: s.file + ':' + m[1] };
   }
   return { ok: false, error: 'script non riconosciuto: l\'agente e l\'app hanno versioni diverse oppure il codice non è consentito' };
 }
@@ -114,7 +118,7 @@ async function main() {
       const v = validateJob(job.code, { pingCode: bridge.PING_CODE });
       let payload;
       if (!v.ok) { log('RIFIUTATO: ' + v.error); payload = { error: 'Lavoro rifiutato dall\'agente: ' + v.error, status: 400, code: 'agent_rejected' }; }
-      else if (v.write && process.env.HG_UE_ALLOW_WRITE !== '1') { log('BLOCCATO (scrittura): ' + v.what); payload = { error: 'Scrittura su Unreal disabilitata sul PC dell\'agente (HG_UE_ALLOW_WRITE non impostato).', status: 403, code: 'write_disabled' }; }
+      else if (v.write && !v.scoped && process.env.HG_UE_ALLOW_WRITE !== '1') { log('BLOCCATO (scrittura): ' + v.what); payload = { error: 'Scrittura su Unreal disabilitata sul PC dell\'agente (HG_UE_ALLOW_WRITE non impostato).', status: 403, code: 'write_disabled' }; }
       else {
         log('esecuzione: ' + v.what);
         try { const r = await bridge.directExecPython(v.code, { timeoutMs: job.timeoutMs }); if (v.what === 'media_export.py:export_batch' && r.success) r.output = await uploadExported(r.output, server, token); payload = { result: r }; ueOk = true; log('  ok in ' + r.ms + ' ms'); }

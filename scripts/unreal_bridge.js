@@ -9,7 +9,10 @@
 // contenuto sporco prima di eseguire.
 'use strict';
 
-const MCP_URL = () => process.env.HG_UE_MCP_URL || 'http://127.0.0.1:8010/mcp';
+// Senza HG_UE_MCP_URL si prova la porta del progetto (8010) e poi quella predefinita di Unreal (8000): l'Editor può aprirsi su una o sull'altra.
+const DEFAULT_URLS = (process.env.HG_UE_MCP_PORTS || '8010,8000').split(',').map(p => `http://127.0.0.1:${p.trim()}/mcp`);
+let urlIndex = 0;
+const MCP_URL = () => process.env.HG_UE_MCP_URL || DEFAULT_URLS[urlIndex];
 const DEFAULT_TIMEOUT_MS = Number(process.env.HG_UE_TIMEOUT_MS) || 120000;
 
 class UnrealError extends Error {
@@ -50,7 +53,9 @@ async function rpc(body, { timeoutMs = DEFAULT_TIMEOUT_MS, withSession = true } 
     if (e.name === 'AbortError') throw new UnrealError(`Timeout dopo ${Math.round(timeoutMs / 1000)} s: l'Editor potrebbe essere occupato (compilazione, salvataggio) oppure bloccato.`, 504, 'timeout');
     const code = (e.cause && e.cause.code) || e.code || '';
     if (code === 'ECONNREFUSED' || code === 'ECONNRESET' || code === 'UND_ERR_SOCKET' || /fetch failed/i.test(e.message)) {
-      throw new UnrealError(`Editor non raggiungibile su ${MCP_URL()}: apri il progetto HellGalaxy in Unreal e controlla che il server MCP sia attivo (porta 8010, console: ModelContextProtocol.StartServer 8010).`, 503, 'unreachable');
+      const err = new UnrealError(`Editor non raggiungibile su ${process.env.HG_UE_MCP_URL || DEFAULT_URLS.join(' o ')}: apri il progetto HellGalaxy in Unreal e controlla che il server MCP sia attivo (console: ModelContextProtocol.StartServer 8010).`, 503, 'unreachable');
+      err.refused = code === 'ECONNREFUSED'; // la richiesta non è mai arrivata: si può ripetere senza rischi
+      throw err;
     }
     throw new UnrealError('Errore di comunicazione con l\'Editor: ' + e.message, 502, 'comm');
   } finally {
@@ -58,8 +63,18 @@ async function rpc(body, { timeoutMs = DEFAULT_TIMEOUT_MS, withSession = true } 
   }
 }
 
+// Apre la sessione sulla prima porta che risponde come server MCP.
 async function ensureSession(opts) {
   if (sessionId) return;
+  const start = urlIndex; let first;
+  for (let i = 0; i < (process.env.HG_UE_MCP_URL ? 1 : DEFAULT_URLS.length); i++) {
+    urlIndex = (start + i) % DEFAULT_URLS.length;
+    try { return await openSession(opts); } catch (e) { first = first || e; sessionId = null; }
+  }
+  urlIndex = start; throw first;
+}
+
+async function openSession(opts) {
   const init = await rpc({ jsonrpc: '2.0', id: nextId++, method: 'initialize', params: { protocolVersion: '2025-03-26', capabilities: {}, clientInfo: { name: 'hellgalaxy-db', version: '1' } } }, { ...opts, withSession: false });
   if (!init || init.error) throw new UnrealError('Inizializzazione MCP rifiutata: ' + (init && init.error ? init.error.message : 'risposta vuota'));
   await rpc({ jsonrpc: '2.0', method: 'notifications/initialized' }, opts);
@@ -71,7 +86,8 @@ async function callTool(name, args, opts = {}) {
   try {
     reply = await rpc({ jsonrpc: '2.0', id: nextId++, method: 'tools/call', params: { name, arguments: args } }, opts);
   } catch (e) {
-    if (e.code === 'http_404' || e.code === 'http_400') { // sessione persa: un solo nuovo tentativo
+    if (e.code === 'http_404' || e.code === 'http_400' || e.refused) { // sessione persa o Editor riaperto su un'altra porta: un solo nuovo tentativo
+      sessionId = null;
       await ensureSession(opts);
       reply = await rpc({ jsonrpc: '2.0', id: nextId++, method: 'tools/call', params: { name, arguments: args } }, opts);
     } else throw e;

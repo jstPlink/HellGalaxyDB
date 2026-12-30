@@ -18,7 +18,7 @@ function neLocalChanges(add, diff){ NE.items.filter(neDirty).forEach(e => add('N
   const flat = f => ({ ...f, Icon: f.Icon ? 'immagine' + f.Icon.length : 'nessuna' }); FA.items.filter(faDirty).forEach(f => add('New Enemies › Fazioni', f.Name, diff(flat(f), flat(FA.originals[f.id]), ['Name', 'Color', 'Icon']), '/api/factions/' + f.id + '/revert')); }
 function neFlat(e){ return e.SpecialAttacks ? { ...e, SpecialAttacks: JSON.stringify(e.SpecialAttacks) } : e; }
 async function neResetAll(){ NE = await apiSend('/api/new-enemies/reset-all', 'POST'); CS = await apiSend('/api/combat-styles/reset-all', 'POST'); FA = await apiSend('/api/factions/reset-all', 'POST'); }
-const NE_LOCAL = '<span class="ne-local" title="L\'invio dei valori a Unreal non è ancora attivo">Solo nell\'app: le modifiche non arrivano ancora in Unreal</span>';
+const NE_LOCAL = '<button class="btn go small" data-ue-open title="Confronta i valori con l\'Editor aperto e scegli cosa inviare">Confronta con Unreal</button>';
 // Armi usate da un pawn: la principale, quella dello scatto e, se lancia razzi, il suo tipo di razzo (None = quello comune).
 function neWeaponsOf(e){ return [...new Set([e.MainWeapon, e.DashWeapon].filter(w => w && w !== 'None'))].concat(e.RocketsPerLaunch > 0 ? [!e.RocketWeapon || e.RocketWeapon === 'None' ? 'Rocket' : e.RocketWeapon] : []); }
 
@@ -118,7 +118,7 @@ function neCell(f, v, cls, data, extra){
 }
 // Una tabella per tipo di pawn, così ognuna ha solo le colonne che servono.
 function neTable(kind, rows){
-  const F = neFields(kind).filter(f => !f.hidden), groups = [], id = escapeHtml, threat = kind !== 'GH', at = neUi.level === 1 ? '' : ' a ' + NE_LEVELS[neUi.level][0];
+  const F = neFields(kind).filter(f => !f.hidden && !f.ability), groups = [], id = escapeHtml, threat = kind !== 'GH', at = neUi.level === 1 ? '' : ' a ' + NE_LEVELS[neUi.level][0];
   F.forEach((f, i) => { const g = groups[groups.length - 1]; if(g && g.name === f.group) g.n++; else groups.push({ name: f.group, n: 1, at: i }); });
   const first = new Set(groups.map(g => g.at));
   const th = (k, l, cls) => '<th data-ne-sort="' + k + '" class="' + (cls || '') + (neUi.sortKey === k ? ' sorted' : '') + '" style="cursor:pointer">' + neHeadHtml(l) + '<span class="arrow">' + (neUi.sortKey === k ? (neUi.sortDir === 1 ? '↑' : '↓') : '') + '</span></th>';
@@ -256,6 +256,13 @@ function renderNewWeapons(){
 /* ---- New Enemies › Abilities: attacchi speciali delle creature (SpecialAttacks), una riga per attacco, modificabili ---- */
 let naUi = { search: '' };
 function neAttackName(a){ const f = NE.attackFields.find(x => x.key === 'Type'); return (f && f.names[a.Type]) || a.Type; }
+// Abilità dei fantasmi: per ora solo la sparizione, un campo di ogni fantasma.
+function neGhostAbilities(q){
+  const F = neFields('GH').filter(f => f.ability), id = escapeHtml, rows = NE.items.filter(e => neKind(e.id) === 'GH' && (!q || [e.id, e.Name, 'Sparizione'].some(v => String(v || '').toLowerCase().includes(q))));
+  return !rows.length ? '' : '<h3 class="qe-h" style="margin:16px 0 4px">Fantasmi: sparizione</h3><div class="qe-dim" style="margin-bottom:8px">Ogni tanto il fantasma sparisce per poco tempo. Un attacco, un colpo o il radar lo fanno tornare.</div><div class="table-shell" style="width:fit-content;max-width:100%"><div class="table-scroll"><table class="qe-table ne-table"><thead><tr><th>Fantasma</th>'
+    + F.map(f => '<th class="qe-first" title="' + id(f.help) + '">' + neHeadHtml(f.label) + '</th>').join('') + '</tr></thead><tbody>'
+    + rows.map(e => '<tr data-ne-row="' + id(e.id) + '"><td class="nowrap"><strong>' + id(neLabel(e)) + '</strong></td>' + F.map(f => neCell(f, e[f.key], ' qe-first', 'data-ghost data-k="' + f.key + '"') + '</td>').join('') + '</tr>').join('') + '</tbody></table></div></div>';
+}
 function renderAbilities(){
   const root = document.getElementById('panel-neabilities'), q = naUi.search.trim().toLowerCase(), F = NE.attackFields, groups = [], id = escapeHtml;
   F.forEach((f, i) => { const g = groups[groups.length - 1]; if(g && g.name === f.group) g.n++; else groups.push({ name: f.group, n: 1, at: i }); });
@@ -268,7 +275,7 @@ function renderAbilities(){
     + F.map((f, i) => '<th class="' + (first.has(i) ? 'qe-first' : '') + '" title="' + id(f.help || '') + '">' + neHeadHtml(f.label) + '</th>').join('') + '<th class="qe-first" title="Danno diviso l\'intervallo; per il raggio danno × 5 × durata. Stima, non misurata in gioco">' + neHeadHtml('Danni al secondo') + '</th><th title="Indice di minaccia della creatura a difficoltà Normale, con tutti i suoi attacchi">' + neHeadHtml('Minaccia creatura') + '</th></tr></thead><tbody>'
     + (rows.map(({ e, a, n }) => '<tr data-ne-row="' + id(e.id) + '" data-attack="' + n + '"><td class="nowrap" title="' + id(e.Name || '') + '"><strong>' + id(e.id) + '</strong> <button class="btn ghost small" data-na="pawn" style="padding:0 5px;font-size:10px" title="Apri questa creatura in Pawns">&#8599;</button> <button class="btn ghost small" data-na="revert" style="padding:2px 6px;font-size:10px' + (changed(e) ? '' : ';visibility:hidden') + '" title="Ripristina gli attacchi originali di questa creatura">↺</button></td>'
       + F.map((f, i) => neCell(f, a[f.key], first.has(i) ? ' qe-first' : '', 'data-k="' + f.key + '"') + '</td>').join('') + '<td class="num-cell qe-first">' + qeNum(neAttackDps(a)) + '</td><td class="num-cell" style="color:var(--accent);font-weight:600">' + qeNum(neStats(e, 1, neInfo(e.id).Muzzles || 1).threatIndex) + '</td></tr>').join('')
-      || '<tr class="empty-row"><td colspan="' + (F.length + 3) + '">Nessun attacco trovato.</td></tr>') + '</tbody></table></div></div>');
+      || '<tr class="empty-row"><td colspan="' + (F.length + 3) + '">Nessun attacco trovato.</td></tr>') + '</tbody></table></div></div>' + neGhostAbilities(q));
 }
 
 /* ---- New Enemies › Fazioni: nome, colore e icona di ogni fazione, usati in Pawns e nei grafici ---- */
@@ -284,7 +291,7 @@ function faIcon(f, size){
 function neBadge(e){ const f = faGet(neGroup(e)); if(!f) return '<span class="qe-dim">' + escapeHtml(neFaction(e.Faction)) + '</span>'; return '<span class="nowrap" title="' + escapeHtml('Ostile al giocatore: ' + FA_HOSTILE[f.hostile]) + '">' + faIcon(f, 15) + ' <span style="font-weight:600">' + escapeHtml(f.Name) + '</span></span>'; }
 function renderFactions(){
   const root = document.getElementById('panel-nefactions'), used = FA.items.filter(f => NE.items.some(e => neGroup(e) === f.id));
-  qeKeepFocus(root, '<div class="toolbar"><span class="qe-dim">Colore e icona si vedono in Pawns e nei suoi grafici. Clicca nome o colore per cambiarli. Creature e fantasmi non hanno fazione: attaccano sempre.</span>' + NE_LOCAL + '</div>'
+  qeKeepFocus(root, '<div class="toolbar"><span class="qe-dim">Colore e icona si vedono in Pawns e nei suoi grafici. Clicca nome o colore per cambiarli. Creature e fantasmi non hanno fazione: attaccano sempre.</span><span class="ne-local">Nomi, colori e icone restano nell\'app</span>' + '</div>'
     + [['Usate dai pawn', used], ['Non usate da nessun pawn', FA.items.filter(f => !used.includes(f))]].filter(g => g[1].length).map(([title, list]) => '<h3 class="qe-h">' + title + ' <span class="qe-dim">' + list.length + '</span></h3><div class="table-shell" style="width:fit-content;max-width:100%"><div class="table-scroll"><table class="qe-table ne-table"><thead><tr><th>Fazione</th><th>Colore</th><th>Icona</th><th class="qe-first">Ostile al giocatore</th><th class="qe-first">Nell\'ID</th><th>In Unreal</th><th class="qe-first">Pawn</th><th></th></tr></thead><tbody>'
     + list.map(f => '<tr data-fa="' + f.id + '"><td class="editable-cell nowrap" title="Nome mostrato nell\'app"><strong>' + escapeHtml(f.Name) + '</strong></td><td><input type="color" value="' + f.Color + '" title="Colore di ' + escapeHtml(f.Name) + '" aria-label="Colore di ' + escapeHtml(f.Name) + '" style="width:38px;height:24px;padding:0;border:1px solid var(--border);border-radius:5px;background:none;cursor:pointer"> <span class="mono qe-dim">' + f.Color + '</span></td>'
       + '<td class="nowrap">' + faIcon(f, 26) + ' <button class="btn ghost small" data-fa-do="pick" title="Scegli un\'immagine: con lo sfondo trasparente prende il colore della fazione">' + (f.Icon ? 'Cambia' : 'Aggiungi') + '</button>' + (f.Icon ? ' <button class="btn ghost small" data-fa-do="clear" title="Togli l\'icona">Togli</button>' : '') + '<input type="file" accept="image/*" hidden></td>'
@@ -416,7 +423,77 @@ async function neAction(a, id){
   } else if(a === 'revert') neSend('/' + encodeURIComponent(id) + '/revert', 'POST');
   else if(a === 'delete' && confirm('Eliminare ' + id + ' dai pawn?')) neSend('/' + encodeURIComponent(id), 'DELETE');
 }
+/* ---- Confronto con Unreal (via agente): una riga per ogni valore diverso, con la direzione da scegliere ---- */
+const UE_SIDES = { app: ['Cambiati nell\'app', 'send'], unreal: ['Cambiati in Unreal', 'take'], both: ['Cambiati in entrambi: scegli tu', ''] };
+let ueState = null; // { busy, error, data, choice: [''|'send'|'take'], done }
+async function ueCall(url, body){
+  const r = await apiFetch(url, { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify(body || {}) }), d = await r.json().catch(() => ({}));
+  if(!r.ok) throw Object.assign(new Error(d.error || 'Richiesta non riuscita'), { code: d.code });
+  return d;
+}
+function ueValue(d, v){
+  if(v === null || v === undefined) return '—';
+  const f = d.kind === 'style' ? null : neField(d.id, d.key);
+  if(f && f.attacks) return v.length + (v.length === 1 ? ' attacco' : ' attacchi');
+  return f ? neShow(f, v) : csShow(v);
+}
+// Attacchi speciali: solo i valori diversi, uno per riga.
+function ueAttackDiff(d){
+  if(d.app.length !== d.unreal.length) return [];
+  return d.app.flatMap((a, i) => NE.attackFields.filter(f => a[f.key] !== null && !csSame(a[f.key], d.unreal[i][f.key])).map(f => neAttackName(a) + ', ' + f.label + ': ' + [a, d.unreal[i]].map(x => f.pair ? csShow(x[f.key]) : f.names ? f.names[x[f.key]] || x[f.key] : qeNum(x[f.key], 2)).join(' nell\'app, ') + ' in Unreal'));
+}
+function ueRow(d, i, choice){
+  const sub = d.key === 'SpecialAttacks' ? ueAttackDiff(d).map(t => '<div class="qe-dim">' + escapeHtml(t) + '</div>').join('') : '';
+  return '<tr><td class="nowrap"><strong>' + escapeHtml(d.kind === 'style' ? csName(d.id) : d.id) + '</strong></td><td>' + escapeHtml([d.group !== d.label && d.group, d.label].filter(Boolean).join(' · ')) + sub + '</td><td class="num-cell nowrap qe-first">' + ueValue(d, d.app) + '</td><td class="num-cell nowrap">' + ueValue(d, d.unreal) + '</td>'
+    + '<td class="qe-first"><select class="selbox" data-ue-pick="' + i + '" title="Cosa fare di questo valore">' + qeOpts([['send', 'Invia a Unreal'], ['take', 'Prendi da Unreal'], ['', 'Lascia così']], choice) + '</select></td></tr>';
+}
+function ueCount(){ const n = k => ueState.choice.filter(c => c === k).length; return [n('send'), n('take')]; }
+function ueApplyLabel(){ const [s, t] = ueCount(); return !s && !t ? 'Nulla da applicare' : [s && 'Invia ' + s + ' a Unreal', t && 'prendi ' + t + ' da Unreal'].filter(Boolean).join(' e ').replace(/^p/, 'P'); }
+function ueBody(){
+  const u = ueState, d = u.data, note = (t, c) => '<p' + (c ? ' style="color:var(' + c + ')"' : '') + '>' + t + '</p>';
+  if(u.busy) return note(u.busy);
+  const agent = /^agent_(offline|rejected)$/.test(u.code || '') ? '<button class="btn primary small" data-ue="agent">Come collegare l\'agente</button>' : '';
+  if(u.error) return note(escapeHtml(u.error), '--danger') + agent;
+  const done = u.done ? note((u.done.written.length ? '<strong>' + u.done.written.length + ' valori scritti in Unreal, non ancora salvati.</strong> Per tenerli premi Ctrl+Maiusc+S nell\'Editor. ' : '') + (u.done.taken.length ? u.done.taken.length + ' valori presi da Unreal.' : ''), '--good')
+    + (u.done.skipped.length ? note('Non applicati: ' + u.done.skipped.map(s => escapeHtml(s.id + ', ' + s.key + ': ' + s.reason)).join('; '), '--danger') : '')
+    + (u.done.notDirty.length ? note('Attenzione: Unreal non segna come modificati ' + escapeHtml(u.done.notDirty.join(', ')) + '. Salvali a mano.', '--danger') : '') : '';
+  const table = Object.entries(UE_SIDES).map(([side, [title]]) => { const r = d.diffs.map((x, i) => [x, i]).filter(([x]) => x.side === side); return !r.length ? '' : '<h3 class="qe-h" style="margin:16px 0 10px">' + title + ' <span class="qe-dim">' + r.length + '</span></h3><div class="table-shell"><div class="table-scroll"><table class="qe-table ne-table"><thead><tr><th>Pawn o stile</th><th>Valore</th><th class="qe-first">App</th><th>Unreal</th><th class="qe-first">Cosa fare</th></tr></thead><tbody>' + r.map(([x, i]) => ueRow(x, i, u.choice[i])).join('') + '</tbody></table></div></div>'; }).join('');
+  return done + (table || note(d.compared + ' valori confrontati: app e Unreal sono uguali.', u.done ? '' : '--good'))
+    + (d.absent.length ? note('Solo nell\'app, senza Data Asset in Unreal: ' + escapeHtml(d.absent.join(', ')) + '. Vanno creati in Unreal.') : '')
+    + (d.extra.length ? note('Solo in Unreal, non ancora nell\'app: ' + escapeHtml(d.extra.join(', ')) + '.') : '')
+    + (d.missing.length ? note('Campi non trovati in Unreal: ' + escapeHtml(d.missing.join(', ')) + '.') : '')
+    + (d.unsaved.length && !u.done ? note('Modifiche non salvate nell\'Editor: ' + escapeHtml(d.unsaved.join(', ')) + '.') : '');
+}
+function ueRender(){
+  let o = document.getElementById('ueOverlay'); if(!ueState){ if(o) o.remove(); return; }
+  if(!o){ o = document.createElement('div'); o.id = 'ueOverlay'; o.style.cssText = 'position:fixed;inset:0;z-index:9400;background:rgba(0,0,0,.45);display:flex;align-items:center;justify-content:center;padding:16px'; document.body.appendChild(o); }
+  const list = ueState.data && !ueState.busy && !ueState.error && ueState.data.diffs.length, [s, t] = list ? ueCount() : [0, 0];
+  o.innerHTML = '<div role="dialog" aria-label="Confronto con Unreal" style="background:var(--surface);border:1px solid var(--border);border-radius:10px;padding:22px;width:100%;max-width:980px;max-height:90vh;display:flex;flex-direction:column;color:var(--text);line-height:1.5"><h3 style="margin:0 0 4px">Pawn, attacchi e stili: app e Unreal</h3><div style="overflow:auto;flex:1">' + ueBody() + '</div>'
+    + '<div style="display:flex;gap:8px;margin-top:14px;flex-wrap:wrap">' + (list ? '<button class="btn primary" data-ue="apply"' + (s + t ? '' : ' disabled') + '>' + ueApplyLabel() + '</button>' : '') + '<button class="btn ghost" data-ue="again"' + (ueState.busy ? ' disabled' : '') + '>Confronta di nuovo</button><button class="btn ghost" data-ue="close">Chiudi</button></div></div>';
+}
+async function ueCompare(done){
+  const me = ueState = { busy: 'Leggo i valori da Unreal&hellip;', done }; ueRender();
+  try{ const data = await ueCall('/api/new-enemies/unreal/preview'); if(ueState !== me) return; Object.assign(me, { busy: '', data, choice: data.diffs.map(d => UE_SIDES[d.side][1]) }); }
+  catch(err){ if(ueState !== me) return; Object.assign(me, { busy: '', error: (done && done.written.length ? done.written.length + ' valori scritti in Unreal, ma la rilettura non è riuscita. ' : '') + err.message, code: err.code }); }
+  ueRender();
+}
+async function ueApply(){
+  const me = ueState, pick = k => me.data.diffs.filter((d, i) => me.choice[i] === k).map(({ kind, id, key, was }) => ({ kind, id, key, was })), body = { send: pick('send'), take: pick('take') };
+  me.busy = 'Applico le scelte&hellip;'; ueRender();
+  try{ const done = await ueCall('/api/new-enemies/unreal/apply', body); if(done.taken.length){ await loadNewEnemies(); neRefresh(); renderDirtyPill(); } if(ueState === me) await ueCompare(done); }
+  catch(err){ Object.assign(me, { busy: '', error: err.message, code: err.code }); if(ueState === me) ueRender(); }
+}
+function neRefresh(){ renderNewEnemies(); renderAbilities(); renderCombatStyles(); renderLoot(); }
+function ueInit(){
+  document.addEventListener('click', e => {
+    if(e.target.closest('[data-ue-open]')) return ueCompare();
+    const b = e.target.closest('#ueOverlay [data-ue]'); if(!b) return; const a = b.dataset.ue;
+    if(a === 'close'){ ueState = null; ueRender(); } else if(a === 'again') ueCompare(); else if(a === 'apply') ueApply(); else if(a === 'agent'){ ueState = null; ueRender(); showAgentHelp(); }
+  });
+  document.addEventListener('change', e => { const s = e.target.closest('#ueOverlay [data-ue-pick]'); if(!s) return; ueState.choice[Number(s.dataset.uePick)] = s.value; const [x, y] = ueCount(), b = document.querySelector('#ueOverlay [data-ue="apply"]'); b.textContent = ueApplyLabel(); b.disabled = !(x + y); });
+}
 function neInit(){
+  ueInit();
   const p = document.getElementById('panel-newenemies');
   document.getElementById('panel-projdamage').addEventListener('input', e => { if(e.target.id === 'pdSearch'){ pdUi.search = e.target.value; renderProjectileDamage(); } });
   document.getElementById('panel-neweapons').addEventListener('input', e => { if(e.target.id === 'nsSearch'){ nsUi.search = e.target.value; renderNewWeapons(); } });
@@ -439,7 +516,7 @@ function neInit(){
     const id = row.dataset.neRow;
     if(b && b.dataset.na === 'revert') neSend('/' + encodeURIComponent(id), 'PUT', { fields: { SpecialAttacks: NE.originals[id].SpecialAttacks } });
     else if(b){ neUi.search = id; neUi.kind = ''; activeSection = 'newenemies'; renderAll(); }
-    else if(td && !e.target.closest('input,select')) neEdit(td, id, NE.attackFields.find(f => f.key === td.dataset.k), Number(row.dataset.attack));
+    else if(td && !e.target.closest('input,select')) neEdit(td, id, 'ghost' in td.dataset ? neField(id, td.dataset.k) : NE.attackFields.find(f => f.key === td.dataset.k), 'ghost' in td.dataset ? undefined : Number(row.dataset.attack));
   });
   document.getElementById('panel-nestyles').addEventListener('click', e => {
     const r = e.target.closest('[data-cs-revert]'), td = e.target.closest('td.editable-cell');
