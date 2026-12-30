@@ -19,6 +19,8 @@ Ultimo aggiornamento: 2026-12-30, **versione 0.2.31** (tutti i dati del gioco co
 - **Non collegati**: nemici vecchi (scelta di Plinio, 2026-12-30), nemici dei passi (stanno nelle mappe), giver (assegnati nei Blueprint), attacchi delle navi (stanno nelle mesh).
 - **Attenzione**: gli script di Unreal che importano dal foglio Google sovrascrivono ciò che si invia dall'app.
 - **Difficoltà**: tolti gli avvisi "più facile che a Normale"; boost e calore più comodi a Difficile sono voluti (Plinio, 2026-12-30). "In parte" e "No" sono note neutre.
+- **Difficoltà dei pawn nuovi**: precisione e danno valgono ora anche per le navi nuove (C++ compilato il 30/12, non ancora provato in gioco a Facile e Difficile); creature e fantasmi no.
+- **Ritocchi di Plinio (2026-12-30)**: "Tutti i moduli" è diviso in "Collegati al gioco" e "Non collegati al gioco" (senza icona, `dbmInGame`); Combat Styles senza la tabella "Stile di ogni pawn" (lo stile si cambia in Pawns); nel menu Difficoltà sta accanto a Events, la vecchia Enemies accanto a Localization, Identities non è più gialla.
 - **Test**: T70, T71.
 
 ## 0-undecies. Scheda Difficoltà (2026-12-30, v0.2.30)

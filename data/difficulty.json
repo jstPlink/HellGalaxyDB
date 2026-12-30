@@ -60,12 +60,12 @@
    "easy": 1,
    "normal": 1,
    "hard": 1,
-   "appliesTo": "Solo nemici originali: i nuovi non lo leggono",
+   "appliesTo": "Tutti i nemici originali; tra i nuovi, tutte le navi: danno minimo, massimo e razzi. Creature e fantasmi nuovi no",
    "effect": "Danno minimo e massimo delle armi dei nemici.",
    "usedBy": [
     "/Game/2_LOGIC/NPCParameters/BPC_NPC_ShipInitializer"
    ],
-   "status": "partial",
+   "status": "yes",
    "harderWhen": "up",
    "unreal": {
     "easy": "Enemies.DamageMultiplier.Easy",
@@ -83,12 +83,12 @@
    "easy": 0.65,
    "normal": null,
    "hard": 0.85,
-   "appliesTo": "Solo nemici originali: i nuovi tengono la propria precisione",
+   "appliesTo": "Tutti i nemici originali; tra i nuovi, l'arma principale di tutte le navi. Creature e fantasmi nuovi no",
    "effect": "Prende il posto della precisione del nemico: 100% spara sempre al centro della mira. In Unreal il nome parla di deviazione, ma il valore è usato come precisione.",
    "usedBy": [
     "/Game/2_LOGIC/NPCParameters/BPC_NPC_ShipInitializer"
    ],
-   "status": "partial",
+   "status": "yes",
    "harderWhen": "up",
    "unreal": {
     "easy": "Enemies.WeaponDeviationAmplitudeOverride.Easy",
