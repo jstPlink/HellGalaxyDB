@@ -24,7 +24,8 @@ Ultimo aggiornamento: 2026-12-30, **versione 0.2.31** (tutti i dati del gioco co
 - **Identities** ha tre pagine: Elenco (senza le colonne Motivo e Riga, che restano nei dati), Widget (`idrules_widget`, tabella `idwidgets`) e RPB (`idrules_rpb`, tabella `idreach`). Ogni valore si cambia con un clic: `PUT /api/grid/<idwidgets|idreach>/:riga {col, value}`, ripristino con `POST .../revert`. "Usato da" apre le identities che usano quella riga. "Confronta con Unreal" legge solo quella sezione.
 - **Crediti e Mining**: pagina gialla vuota (`credits`), i dati li deciderà Plinio.
 - **Da risolvere**: le Station Supply e i quattro moduli senza mesh (`NO_MESH_OK`) sono punti decisi da Plinio e non compaiono più (`decided` in `scripts/quality_checks.js`).
-- **Test**: T70, T71, T72.
+- **Entità mai usate** (`data/retired_entities.json`, controllo d'uso del 2026-12-30 su asset, mappe, codice, dati e salvataggi): 74 tolte dall'app al primo avvio (`rowsAdmin.retire`, una volta sola, tabella `retired_done`), ripristinabili dalla Cronologia. In Unreal gli asset ci sono ancora: cancellarli bloccherebbe i file in Plastic, decide Plinio. 29 hanno un uso incerto e restano, 20 sono usate per nome e non contano più come "0 utilizzi". L'importatore dal foglio Google ricreerebbe gli asset cancellati.
+- **Test**: T70, T71, T72, T73.
 
 ## 0-undecies. Scheda Difficoltà (2026-12-30, v0.2.30)
 

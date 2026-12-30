@@ -365,8 +365,7 @@ function getAllEntities() {
   let readAt = null;
   for (const u of stmts.allEntitiesUe.all()) { ue[u.id] = JSON.parse(u.data_json); readAt = u.read_at; }
   for (const it of items) effective[it['(ID)']] = eff.effectiveEntity(it, originals[it['(ID)']], ue[it['(ID)']] || null);
-  const links = {}; let linksReadAt = null;
-  for (const l of db.prepare('SELECT * FROM entity_links').all()) { links[l.id] = JSON.parse(l.data_json); linksReadAt = l.read_at; }
+  const links = entityLinks(), last = db.prepare('SELECT MAX(read_at) AS at FROM entity_links').get(), linksReadAt = last ? last.at : null;
   return { items, originals, effective, ueReadAt: readAt, ueCount: Object.keys(ue).length, links, linksReadAt };
 }
 
@@ -697,6 +696,13 @@ const translations = require('./scripts/translations')({ db, sendJson, readJsonB
 const unlockConditions = require('./scripts/unlock_conditions')({ db, sendJson, readJsonBody });
 const eventTypes = require('./scripts/event_types')({ db, sendJson, readJsonBody });
 const rowsAdmin = require('./scripts/rows_admin')({ db, sendJson, readJsonBody, sheet, msheet, addLocRows: rows => gridHandler.addAppRows('entities', rows) });
+// Controllo d'uso in Unreal del 2026-12-30: le entità mai usate escono dall'app; quelle usate solo per nome non valgono "0 utilizzi".
+const USAGE = JSON.parse(fs.readFileSync(path.join(__dirname, 'data', 'retired_entities.json'), 'utf8'));
+rowsAdmin.retire(USAGE.retired);
+function entityLinks() {
+  const links = {}; for (const l of db.prepare('SELECT id, data_json FROM entity_links').all()) { const v = JSON.parse(l.data_json); links[l.id] = v.tag === 'zero-usi' && USAGE.used.includes(l.id) ? { ...v, tag: 'in-uso' } : v; }
+  return links;
+}
 // Replica automatica verso il server (solo righe cambiate): ogni modifica fatta in locale arriva anche sul server (HG_REMOTE_URL).
 const remoteReplica = require('./scripts/remote_replica');
 let replicaRev = 0; // aumenta a ogni modifica dei dati: l'app locale lo legge per sapere se c'è qualcosa di nuovo da scaricare
@@ -881,7 +887,7 @@ const server = http.createServer(async (req, res) => {
         locKeys = new Set(); locEnglish = new Map();
         for (const r of db.prepare("SELECT cells_json FROM grid_rows WHERE tab = 'entities'").all()) { const c = JSON.parse(r.cells_json); if (c[0]) { locKeys.add(c[0]); if (eng >= 0) locEnglish.set(c[0], c[eng]); } }
       }
-      const links = {}; for (const l of db.prepare('SELECT id, data_json FROM entity_links').all()) links[l.id] = JSON.parse(l.data_json);
+      const links = entityLinks();
       const checks = quality.runChecks({ entities: getAllEntities().items, entEff: getAllEntities().effective, modules: mods.items, modEff: mods.effective, cargo: rowsOf('cargo'), items: rowsOf('items'), locKeys, locEnglish, links });
       return sendJson(res, 200, { checks, errors: checks.filter(c => c.severity === 'error').length, warnings: checks.filter(c => c.severity === 'warn').length, at: new Date().toISOString() });
     }

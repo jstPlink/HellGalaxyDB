@@ -58,7 +58,7 @@ function runChecks(data) {
 
   // --- Unreal (se i collegamenti sono stati letti)
   if (data.links && Object.keys(data.links).length) {
-    add('unreal-zero', 'info', 'Entità con asset a 0 utilizzi in Unreal', 'Asset presenti ma non usati da niente (candidati alla pulizia)', ents.filter(e => data.links[e['(ID)']] && data.links[e['(ID)']].tag === 'zero-usi').map(e => e['(ID)']));
+    add('unreal-zero', 'info', 'Entità con asset a 0 utilizzi in Unreal', 'Nessun uso certo: controllati a mano il 30/12, restano in attesa di una decisione', ents.filter(e => data.links[e['(ID)']] && data.links[e['(ID)']].tag === 'zero-usi').map(e => e['(ID)']));
     add('unreal-none', 'info', 'Entità non presenti in Unreal', 'Nessun asset con questo ID (sarebbero create dal push)', ents.filter(e => data.links[e['(ID)']] && data.links[e['(ID)']].tag === 'non-in-unreal').map(e => e['(ID)']));
   }
   const order = { error: 0, warn: 1, info: 2 };

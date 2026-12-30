@@ -106,6 +106,29 @@ module.exports = function createRowsAdmin({ db, sendJson, readJsonBody, sheet, m
     for (const t of db.prepare('SELECT area, id FROM deleted_rows WHERE from_sheet = 1').all()) if (getRow(t.area, t.id)) deleteRow(t.area, t.id);
   }
 
+  // Toglie dall'app, una volta sola, le entità dell'elenco (data/retired_entities.json): Entities, Modules, Cargo/Loot e Items.
+  // Come "Elimina riga": si ripristinano dalla Cronologia, e una riga ripristinata non viene tolta di nuovo. Unreal non viene toccato.
+  function retire(ids) {
+    db.exec('CREATE TABLE IF NOT EXISTS retired_done (id TEXT PRIMARY KEY, at TEXT NOT NULL)');
+    const now = new Date().toISOString(); let n = 0;
+    db.exec('BEGIN IMMEDIATE');
+    try {
+      for (const id of ids) {
+        if (db.prepare('SELECT 1 FROM retired_done WHERE id = ?').get(id)) continue;
+        for (const area of Object.keys(AREAS)) {
+          const row = getRow(area, id); if (!row) continue;
+          const own = db.prepare('SELECT 1 FROM app_rows WHERE area = ? AND id = ?').get(area, id);
+          db.prepare('INSERT OR REPLACE INTO deleted_rows (area, id, deleted_at, user, section, ord, current_json, original_json, from_sheet) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?)').run(area, id, now, 'sistema', row.section || '', row.ord === undefined ? null : row.ord, row.current_json, row.original_json, own ? 0 : 1);
+          deleteRow(area, id); db.prepare('DELETE FROM app_rows WHERE area = ? AND id = ?').run(area, id); n++;
+          try { db.prepare('INSERT INTO history (at, user, area, row_id, field, old, new, source) VALUES (?, ?, ?, ?, ?, ?, ?, ?)').run(now, 'sistema', AREAS[area].label, id, '(riga)', 'presente', 'rimossa', 'non usata in Unreal'); } catch (e) { /* cronologia assente */ }
+        }
+        db.prepare('INSERT INTO retired_done (id, at) VALUES (?, ?)').run(id, now);
+      }
+      db.exec('COMMIT');
+    } catch (e) { db.exec('ROLLBACK'); throw e; }
+    return n;
+  }
+
   async function handle(req, res, urlPath) {
     let m;
     if (urlPath === '/api/rows/deleted' && req.method === 'GET') {
@@ -223,6 +246,7 @@ module.exports = function createRowsAdmin({ db, sendJson, readJsonBody, sheet, m
     return false;
   }
   handle.purgeTombstones = purgeTombstones;
+  handle.retire = retire;
   handle.areas = AREAS;
   handle.restorable = (areaLabel, id) => { const k = Object.keys(AREAS).find(x => AREAS[x].label === areaLabel); return !!k && !!db.prepare('SELECT 1 FROM deleted_rows WHERE area = ? AND id = ?').get(k, id); };
   return handle;

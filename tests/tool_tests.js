@@ -143,6 +143,9 @@ before(async () => {
     const { headers, rows } = sheet.csvToTable(csvLines());
     const ins = tdb.prepare('INSERT INTO entities (id, current_json, original_json, updated_at) VALUES (?, ?, ?, ?)');
     for (const raw of rows) { const e = sheet.normalizeEntityRow(raw, headers); if (e) { const j = JSON.stringify(e); ins.run(e['(ID)'], j, j, new Date().toISOString()); } }
+    // qui le entità ritirate restano: i test lavorano sull'elenco completo (il ritiro ha il suo test, T73)
+    tdb.exec('CREATE TABLE IF NOT EXISTS retired_done (id TEXT PRIMARY KEY, at TEXT NOT NULL)');
+    for (const id of JSON.parse(fs.readFileSync(path.join(ROOT, 'data', 'retired_entities.json'), 'utf8')).retired) tdb.prepare('INSERT OR IGNORE INTO retired_done (id, at) VALUES (?, ?)').run(id, 'test');
     tdb.close();
   }
   await startMockMcp();
@@ -1773,6 +1776,20 @@ test('T72 Identities: widget e RPB modificabili, con limiti e ripristino', async
   assert.equal((await api('PUT', '/api/grid/idreach/9999', { col: 'Range', value: '1' }, AUTH)).status, 404);
   r = await api('POST', '/api/grid/idwidgets/2/revert', null, AUTH); assert.equal(r.json.rows[0][col], was); assert.equal(r.json.edits.length, 0);
   assert.equal((await api('PUT', '/api/grid/idreach/2', { revert: true }, AUTH)).json.edits.length, 0);
+});
+
+test('T73 entità mai usate: tolte una volta sola, ripristinabili, le decisioni di Plinio restano', async () => {
+  const U = JSON.parse(fs.readFileSync(path.join(ROOT, 'data', 'retired_entities.json'), 'utf8')), all = [...U.retired, ...U.doubt, ...U.used];
+  assert.deepEqual([U.retired.length, new Set(all).size], [74, all.length]);
+  assert.ok(!U.retired.some(id => /StationSupply/.test(id) || ['MOD08-Gun_M', 'MOD20-Blades', 'MOD66-BladeGatling', 'MOD68-HeliconEngine'].includes(id)));
+  const { DatabaseSync } = require('node:sqlite'), db = new DatabaseSync(':memory:'), J = '{"(ID)":"A"}';
+  db.exec("CREATE TABLE entities (id TEXT PRIMARY KEY, current_json TEXT, original_json TEXT, updated_at TEXT); CREATE TABLE modules_sheet (id TEXT PRIMARY KEY, section TEXT, ord INTEGER, current_json TEXT, original_json TEXT, updated_at TEXT); CREATE TABLE sheet_rows (tab TEXT, id TEXT, section TEXT, ord INTEGER, current_json TEXT, original_json TEXT, updated_at TEXT)");
+  for (const id of ['A', 'B']) db.prepare('INSERT INTO entities VALUES (?, ?, ?, ?)').run(id, J, J, '');
+  db.prepare('INSERT INTO modules_sheet VALUES (?, ?, ?, ?, ?, ?)').run('A', 'Engine', 3, J, J, '');
+  const out = [], rows = require('../scripts/rows_admin')({ db, sendJson: (r, s, j) => out.push([s, j]), readJsonBody: null, sheet: {}, msheet: {} }), n = () => db.prepare('SELECT COUNT(*) AS n FROM entities').get().n;
+  assert.equal(rows.retire(['A', 'X']), 2); assert.equal(n(), 1);
+  await rows({ method: 'POST', headers: {} }, null, '/api/rows/entities/A/restore'); assert.equal(out[0][0], 200); assert.equal(n(), 2);
+  assert.equal(rows.retire(['A', 'X']), 0); assert.equal(n(), 2); db.close();
 });
 
 test('T71 Quest, passi, identities, corpi, stazioni, DA_SUI, eventi e testi con Unreal', async () => {

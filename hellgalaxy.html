@@ -4097,7 +4097,7 @@ function dbmRows(){
     return {id, name, section: sec, moduleType: mt, icon: (eff.Icon && eff.Icon.v) || e.Icon || '', producer: String((ENT_EFF[id] && ENT_EFF[id].ProducerIcon && ENT_EFF[id].ProducerIcon.v) || e.ProducerIcon || '').trim(), events: ui.rules, stations: ui.stations};
   });
 }
-const dbmInGame = r => !!String(r.icon || '').trim();
+const dbmInGame = r => !!String(r.icon || '').trim() && (ENT_LINKS[r.id] || {}).tag !== 'zero-usi';
 function dbmFiltered(){
   let rows = dbmRows();
   if(dbmUi.type !== 'Tutti') rows = rows.filter(r => r.section === dbmUi.type);
@@ -4128,7 +4128,7 @@ function renderDbModuleTable(){
   };
   // Due parti (regola di Plinio, 2026-12-30): un modulo senza icona non è collegato al gioco.
   const part = (title, hint, list) => list.length ? '<tr class="dbm-part"><td colspan="9" title="' + hint + '">' + title + ' <span>' + list.length + '</span></td></tr>' + list.map(rowHtml).join('') : '';
-  tbody.innerHTML = part('Collegati al gioco', 'Moduli con un&rsquo;icona', rows.filter(dbmInGame)) + part('Non collegati al gioco', 'Moduli senza icona', rows.filter(r => !dbmInGame(r)));
+  tbody.innerHTML = part('Collegati al gioco', 'Con un&rsquo;icona e usati in Unreal', rows.filter(dbmInGame)) + part('Non collegati al gioco', 'Senza icona, oppure senza usi certi in Unreal', rows.filter(r => !dbmInGame(r)));
   tbody.querySelectorAll('.dbm-mesh').forEach(b => b.addEventListener('click', () => openMeshDialog(b.dataset.id)));
   // "Statistiche →": apre la sotto-pagina del DATABASE di quel tipo (Main Body, Engine…) filtrata sul modulo; se il tipo non ha una pagina, la scheda del foglio
   tbody.querySelectorAll('.dbm-open').forEach(b => b.addEventListener('click', () => {
