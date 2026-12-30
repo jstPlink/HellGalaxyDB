@@ -1,0 +1,9 @@
+{
+  "source": "Cataloghi di /Game/1_DEV/SimplifiedEnemies/ (armi, suoni, scie) e regole di bottino, letti il 2026-12-30. Chiave = valore del C++, testo = nome mostrato nell'app.",
+  "MainWeapon": { "GatlingIron": "GatlingIron", "GatlingGold": "GatlingGold", "GatlingGeneric": "GatlingGeneric", "GatlingDrone": "GatlingDrone", "Laser": "Laser", "Rocket": "Rocket", "RocketSlow": "RocketSlow" },
+  "RocketWeapon": { "None": "comune (Rocket)", "Rocket": "Rocket", "RocketSlow": "RocketSlow" },
+  "LootRule": { "None": "nessuno", "DA_CR_EN-Tier0_Loot": "Livello 0", "DA_CR_EN-Tier1_Loot": "Livello 1", "DA_CR_EN-Tier2_Loot_Gold": "Livello 2 Gold", "DA_CR_EN-Tier2_Loot_Iron": "Livello 2 Iron", "DA_CR_EN_Tier3_Loot_Gold": "Livello 3 Gold" },
+  "CombatStyle": { "Aggressive": "Aggressivo", "HitAndRun": "Mordi e fuggi", "Ranged": "Da lontano" },
+  "EngineSound": { "None": "nessuno", "EngineMain": "Motore principale", "EngineLight": "Motore leggero", "EngineLight2": "Motore leggero 2", "RocketMotor": "Motore a razzo", "DeepHum": "Ronzio profondo", "Reactor": "Reattore", "Turbine1": "Turbina 1", "Turbine2": "Turbina 2", "Turbine3": "Turbina 3", "Rumble": "Rombo", "OldEnemy": "Vecchio motore nemico" },
+  "TrailEffect": { "None": "nessuna", "Ribbon": "Nastro", "RibbonSimple": "Nastro semplice", "Murena": "Murena", "Ghost": "Fantasma", "GhostShip": "Nave fantasma", "Smoke": "Fumo di scarico", "Rocket": "Razzo", "Speed": "Velocità", "ZanionMine": "Mina Zanion", "SuperZanionMine": "Mina Super Zanion" }
+}

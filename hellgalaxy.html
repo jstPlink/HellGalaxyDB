@@ -593,6 +593,10 @@
   .ne-table thead th{ padding-left:5px !important; padding-right:5px !important; line-height:1.25; vertical-align:bottom; white-space:nowrap; letter-spacing:.02em; }
   .ne-table tbody td{ padding-left:5px !important; padding-right:5px !important; }
   .ne-table .ne-where{ min-width:150px; }
+  .ne-table .ne-help{ min-width:240px; white-space:normal; } .ne-table .ne-brief{ max-width:130px; white-space:normal; }
+  .ne-table .ne-group td{ font-weight:600; color:var(--accent); padding-top:12px !important; }
+  .ne-table tr > :first-child{ position:sticky; left:0; z-index:4; background:var(--surface); } .ne-table thead tr > :first-child{ background:var(--surface-2); } /* l'ID resta visibile scorrendo */
+  .ne-local{ font-size:12px; font-weight:600; color:var(--r-legendary); }
   td.editing{ outline:2px solid var(--accent); outline-offset:-2px; box-shadow:none !important; }
   .cell-input{ border:none !important; background:transparent !important; box-shadow:none !important; border-radius:0 !important; padding:2px 0 !important; }
   #agentPill{ cursor:pointer; }
@@ -660,6 +664,9 @@
   <section class="panel" id="panel-enemyweapons" hidden></section>
   <section class="panel" id="panel-enemycalc" hidden></section>
   <section class="panel" id="panel-newenemies" hidden></section>
+  <section class="panel" id="panel-neweapons" hidden></section>
+  <section class="panel" id="panel-newpawns" hidden></section>
+  <section class="panel" id="panel-nestyles" hidden></section>
   <section class="panel" id="panel-projdamage" hidden></section>
   <section class="panel" id="panel-stations" hidden>
     <div class="stats" id="stationStats"></div>
@@ -1205,7 +1212,7 @@ const GROUPS = [
     {id:'d_stations', label:'Stations', pages:[{id:'dbstations',label:'Stations'}]},
     {id:'d_quest', label:'Quest', pages:[{id:'quest',label:'Elenco'},{id:'questgraph',label:'Grafo'},{id:'queststeps',label:'Passi'},{id:'questcheck',label:'Da controllare'}]},
     {id:'d_enemies', label:'Enemies', temp:true, pages:[{id:'enemies',label:'Nemici'},{id:'enemyarch',label:'Archetipi'},{id:'enemyweapons',label:'Armi'},{id:'enemycalc',label:'Calcolatore'}]},
-    {id:'d_newenemies', label:'New Enemies', temp:true, pages:[{id:'newenemies',label:'New Enemies'}]},
+    {id:'d_newenemies', label:'New Enemies', temp:true, pages:[{id:'newenemies',label:'New Enemies'},{id:'neweapons',label:'Weapons'},{id:'newpawns',label:'Pawns'},{id:'nestyles',label:'Combat Styles'}]},
     {id:'d_projdamage', label:'Danno proiettili', pages:[{id:'projdamage',label:'Danno proiettili'}]},
     {id:'d_outpost', label:'Outpost Conquest', pages:[{id:'outpost',label:'Catene di eventi'},{id:'outpostroles',label:'Ruoli delle identities'}]},
     {id:'d_identities', label:'Identities', temp:true, pages:[{id:'identities',label:'Identities'}]},
@@ -1220,7 +1227,7 @@ const GROUPS = [
     {id:'s_identities', label:'IDENTITIES', pages:[{id:'ids_base',label:'IdentitiesBase'},{id:'ids_zone',label:'IdentitiesZone'},{id:'ids_npc',label:'IdentitiesNPC'},{id:'ids_widgets',label:'IdentityWidgets'},{id:'ids_reach',label:'ReachPointBehaviour'},{id:'ids_carto',label:'CartographyRule'}]},
   ]},
 ];
-const PANEL_IDS = ['dbmodules','outpost','outpostroles','dbevents','dbevents_used','dbevents_actions','questgraph','queststeps','questcheck','enemyarch','enemyweapons','enemycalc','newenemies','projdamage','dbstations','dbloc_stations','dbloc_modules','quest','stations','enemies','identities','entitysheet','modsheet','cargosheet','itemssheet','loc_identities','loc_entities','loc_quest','loc_eventsaudio','evt_mainevents','evt_eventtexts','stn_locks','stn_rules','ids_base','ids_zone','ids_npc','ids_widgets','ids_reach','ids_carto','settings'];
+const PANEL_IDS = ['dbmodules','outpost','outpostroles','dbevents','dbevents_used','dbevents_actions','questgraph','queststeps','questcheck','enemyarch','enemyweapons','enemycalc','newenemies','neweapons','newpawns','nestyles','projdamage','dbstations','dbloc_stations','dbloc_modules','quest','stations','enemies','identities','entitysheet','modsheet','cargosheet','itemssheet','loc_identities','loc_entities','loc_quest','loc_eventsaudio','evt_mainevents','evt_eventtexts','stn_locks','stn_rules','ids_base','ids_zone','ids_npc','ids_widgets','ids_reach','ids_carto','settings'];
 const lastPage = {};
 GROUPS.forEach(g => { if(g.children) g.pages = g.children.flatMap(c => c.pages); });
 function childOf(g, pageId){ return g && g.children && g.children.find(c => c.pages.some(p => p.id === pageId)); }
@@ -2118,7 +2125,7 @@ async function revertDrawer(){
 
 async function resetAllGlobal(){
   if(totalDirtyCount() === 0) return;
-  if(!confirm("Ripristinare tutte le modifiche in tutte le categorie (incluse Quest, Enemies, New Enemies, Identities e le catene di Outpost Conquest)? L'operazione non può essere annullata.")) return;
+  if(!confirm("Ripristinare tutte le modifiche in tutte le categorie (incluse Quest, Enemies, New Enemies, Combat Styles, Identities e le catene di Outpost Conquest)? L'operazione non può essere annullata.")) return;
   try{
     await apiResetAllModules();
     if(dirtyEnemyCount() > 0) await apiResetAllEnemies();
@@ -5372,7 +5379,7 @@ async function init(){
   }
   try{
     await loadNewEnemies();
-    await loadProjectileDamage();
+    await loadProjectileDamage(); await loadNewSheets();
   }catch(err){
     console.error('Impossibile caricare /api/new-enemies', err);
   }

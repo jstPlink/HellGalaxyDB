@@ -1,5 +1,5 @@
 {
-  "source": "ProjectileParams_* (DamageBodyTypeEffectivenessMap) e DA_HsWeaponCatalog, valori letti il 2026-12-29",
+  "source": "ProjectileParams_* (DamageBodyTypeEffectivenessMap) e DA_HsWeaponCatalog, valori letti il 2026-12-29; tipo di corpo misurato in gioco il 2026-12-30",
   "projectiles": [
     {"id":"Laser","name":"Laser","group":"Armi comuni","weapons":["Laser"],"usedBy":["BP_BladeLaserProjectile","BP_MK_LaserProjectile","BP_MOD74_Laser","BP_ShieldBrokerGreen","BP_StdLaserProjectile"],"damage":{"SHIELD":4,"HULL":0.3,"ORGANIC":1.5,"GHOST":0}},
     {"id":"Gatling","name":"Gatling, mine e proiettili standard","group":"Armi comuni","weapons":[],"usedBy":["BP_GutlingAmmo","BP_GutlingAmmo_Red","BP_GutlingAmmo_SonicMatter","BP_GutlingAmmo_Variant","BP_HumanMine","BP_Mine","BP_Projectile","BP_ShieldBroker","BP_ShieldBrokerPurple","BP_ShieldBrokerRed","BP_SniperAmmo"],"damage":{"SHIELD":1,"HULL":1,"ORGANIC":1,"GHOST":0}},
@@ -9,10 +9,10 @@
     {"id":"Gatling_EnemyHeavy","name":"Gatling Iron","group":"Navi nemiche","weapons":["GatlingIron"],"usedBy":["BP_GutlingAmmo_Iron"],"damage":{"SHIELD":1,"HULL":1,"ORGANIC":1,"GHOST":0}},
     {"id":"Gold","name":"Gatling Gold","group":"Navi nemiche","weapons":["GatlingGold"],"usedBy":["BP_GutlingAmmo_Gold"],"damage":{"SHIELD":1,"HULL":1,"ORGANIC":1,"GHOST":0}},
     {"id":"Gatling_EnemyGeneric","name":"Gatling generica e fucile","group":"Navi nemiche","weapons":["GatlingGeneric"],"usedBy":["BP_GutlingAmmo_EnemyGeneric","BP_ShotGunBlue","BP_ShotGunBlue_Enemy"],"damage":{"SHIELD":1,"HULL":1,"ORGANIC":1,"GHOST":0}},
-    {"id":"Gatling_EnemyDrone","name":"Gatling dei droni","group":"Navi nemiche","weapons":[],"usedBy":["BP_GutlingAmmo_EnemyDrone"],"damage":{"SHIELD":1,"HULL":1,"ORGANIC":1,"GHOST":0}},
+    {"id":"Gatling_EnemyDrone","name":"Gatling dei droni","group":"Navi nemiche","weapons":["GatlingDrone"],"usedBy":["BP_GutlingAmmo_EnemyDrone"],"damage":{"SHIELD":1,"HULL":1,"ORGANIC":1,"GHOST":0}},
     {"id":"Rocket_Enemy","name":"Razzo nemico","group":"Navi nemiche","weapons":[],"usedBy":["BP_PillowRocket_Enemy"],"damage":{"SHIELD":0.5,"HULL":1,"ORGANIC":1,"GHOST":0}},
     {"id":"Rocket_Slow_Enemy","name":"Razzo nemico lento","group":"Navi nemiche","weapons":[],"usedBy":["BP_PillowRocket_Enemy_Slow"],"damage":{"SHIELD":0.5,"HULL":1,"ORGANIC":1,"GHOST":0}},
-    {"id":"Rocket_+Slow_Enemy","name":"Razzo nemico molto lento","group":"Navi nemiche","weapons":[],"usedBy":["BP_PillowRocket_Enemy_+Slow"],"damage":{"SHIELD":1,"HULL":1,"ORGANIC":1,"GHOST":0}},
+    {"id":"Rocket_+Slow_Enemy","name":"Razzo nemico molto lento","group":"Navi nemiche","weapons":["RocketSlow"],"usedBy":["BP_PillowRocket_Enemy_+Slow"],"damage":{"SHIELD":1,"HULL":1,"ORGANIC":1,"GHOST":0}},
     {"id":"Gatling_Turrets","name":"Torrette","group":"Torrette e navi capitali","weapons":[],"usedBy":["BP_GutlingAmmo_Turrets_Generic","BP_GutlingAmmo_Turrets_Gold","BP_GutlingAmmo_Turrets_Iron"],"damage":{"SHIELD":1,"HULL":1,"ORGANIC":1,"GHOST":0}},
     {"id":"Gatling_TurretsCapitalEmpire","name":"Nave capitale Empire","group":"Torrette e navi capitali","weapons":[],"usedBy":["BP_GutlingAmmo_Capital_Empire"],"damage":{"SHIELD":1,"HULL":1,"ORGANIC":1,"GHOST":0}},
     {"id":"Gatling_TurretsCapitalGold","name":"Nave capitale Gold","group":"Torrette e navi capitali","weapons":[],"usedBy":["BP_GutlingAmmo_Capital_Gold"],"damage":{"SHIELD":1,"HULL":1,"ORGANIC":1,"GHOST":0}},
@@ -27,5 +27,22 @@
     {"id":"WhaleLaser","name":"Whale, laser","group":"Creature e colossi","weapons":[],"usedBy":["BP_WhaleLaser"],"damage":{"SHIELD":1,"HULL":1,"ORGANIC":0.2,"GHOST":0}},
     {"id":"ShieldBroker","name":"Shield Broker","group":"Presenti ma non usati nel gioco","weapons":[],"usedBy":[],"damage":{"SHIELD":5,"HULL":0.08,"ORGANIC":0.5,"GHOST":0}},
     {"id":"CreatureGeneric_Gatling","name":"Gatling delle creature","group":"Presenti ma non usati nel gioco","weapons":[],"usedBy":[],"damage":{"SHIELD":1,"HULL":1,"ORGANIC":0.1,"GHOST":0}}
+  ],
+  "bodies": [
+    {"id":"Zanion","body":"ORGANIC"},
+    {"id":"Zanion_SuperZanion","body":"ORGANIC"},
+    {"id":"Murena","body":"ORGANIC"},
+    {"id":"Locust","body":"ORGANIC"},
+    {"id":"DroimuJaws","body":"ORGANIC"},
+    {"id":"Lepisma","body":"HULL"},
+    {"id":"Siderio","body":"HULL"},
+    {"id":"Skorpio","body":"HULL"},
+    {"id":"Xenopsilla","body":"HULL"},
+    {"id":"Vrykolakas","body":"HULL"},
+    {"id":"GhostKrab","body":"HULL"},
+    {"id":"GhostMask","body":"HULL"},
+    {"id":"Ghost_01","body":"HULL"},
+    {"id":"Ghost_02","body":"HULL"},
+    {"id":"Ghost_03","body":"HULL"}
   ]
 }

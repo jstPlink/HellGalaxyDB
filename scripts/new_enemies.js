@@ -11,6 +11,11 @@
 //   POST   /api/new-enemies/reset-all
 //   DELETE /api/new-enemies/:id            solo per i nemici aggiunti dall'app
 //   GET    /api/projectile-damage          data/projectile_damage.json, sola lettura (scheda Danno proiettili)
+//   GET    /api/new-enemy-sheets           data/new_weapons.json e data/new_pawns.json, sola lettura (pagine Weapons e Pawns)
+//   GET    /api/combat-styles              {styles, styleParams, commonParams, items, originals} (pagina Combat Styles)
+//   PUT    /api/combat-styles/:id          {fields}     id = Aggressive, HitAndRun, Ranged o Common (valori comuni a tutti i pawn)
+//   POST   /api/combat-styles/:id/revert e /api/combat-styles/reset-all
+// I dati si aggiornano con scripts/import_new_enemies.js.
 // Non scrive su Unreal.
 'use strict';
 const fs = require('fs');
@@ -21,27 +26,37 @@ const NAME_RE = /^[A-Za-z0-9_]{1,80}$/;
 const FACTIONS = ['NONE', 'GOLD', 'IRON', 'PIRATES', 'EMPIRE', 'LEXON', 'GHOST', 'GOLDTRAITOR', 'IRONTRAITOR', 'MAA_LAXMI', 'EMPIRETRAINING', 'GENERALALLY', 'GENERALENEMY', 'AGGRESSIVECREATURE', 'TITANAGGRESSIVE'].map(f => 'FACTION_' + f);
 // Fazione come si scrive nel nome -> valore del C++ (HS_Factions). Batiki e pirati sono la stessa fazione: si usa solo il nome Batiki.
 const NAME_FACTIONS = { Gold: 'GOLD', Iron: 'IRON', Batiki: 'PIRATES', Empire: 'EMPIRE', Lexon: 'LEXON', Ghost: 'GHOST', GoldTraitor: 'GOLDTRAITOR', IronTraitor: 'IRONTRAITOR', MaaLaxmi: 'MAA_LAXMI',
-  EmpireTraining: 'EMPIRETRAINING', GeneralAlly: 'GENERALALLY', GeneralEnemy: 'GENERALENEMY', AggressiveCreature: 'AGGRESSIVECREATURE', TitanAggressive: 'TITANAGGRESSIVE' };
+  EmpireTutorial: 'EMPIRETRAINING', GeneralAlly: 'GENERALALLY', GeneralEnemy: 'GENERALENEMY', AggressiveCreature: 'AGGRESSIVECREATURE', TitanAggressive: 'TITANAGGRESSIVE' };
 for (const k of Object.keys(NAME_FACTIONS)) NAME_FACTIONS[k] = 'FACTION_' + NAME_FACTIONS[k];
+// Scelte dei campi a elenco: { campo: { chiave del C++: nome mostrato } }.
+const OPTIONS = JSON.parse(fs.readFileSync(path.join(__dirname, '..', 'data', 'new_enemy_options.json'), 'utf8'));
+const pick = k => ({ options: Object.keys(OPTIONS[k]), names: OPTIONS[k] });
 // Nomi, limiti e scelte come nel C++: la pagina disegna le colonne da questo elenco. "def" = valore di un nemico nuovo.
 const FIELDS = [
   { key: 'Name', label: 'Nome', group: 'Identità', text: true, max: 80, def: '' }, // nome visibile dell'identity, da tradurre
   { key: 'Faction', label: 'Fazione', group: 'Identità', options: FACTIONS, def: 'FACTION_NONE' },
+  { key: 'bAlwaysHostileToPlayer', label: 'Sempre ostile al giocatore', group: 'Identità', bool: true, def: false }, // no = decide la fazione
   { key: 'Integrity', label: 'Integrità', group: 'Vita', min: 1, def: 1000 },
   { key: 'Shield', label: 'Scudo', group: 'Vita', min: 0, def: 0 },
   { key: 'ShieldRechargeDelay', label: 'Attesa ricarica (s)', group: 'Vita', min: 0, def: 25 },
   { key: 'ShieldRechargeRate', label: 'Ricarica al secondo', group: 'Vita', min: 0, max: 1, pct: true, def: 0.1 },
-  { key: 'MainWeapon', label: 'Arma', group: 'Arma principale', options: ['GatlingIron', 'GatlingGold', 'GatlingGeneric', 'Laser', 'Rocket'], def: 'GatlingIron' },
+  { key: 'MainWeapon', label: 'Arma', group: 'Arma principale', ...pick('MainWeapon'), def: 'GatlingIron' },
   { key: 'MinDamage', label: 'Danno minimo', group: 'Arma principale', min: 0, def: 0 },
   { key: 'MaxDamage', label: 'Danno massimo', group: 'Arma principale', min: 0, def: 0 },
   { key: 'ShotsPerSecond', label: 'Colpi al secondo', group: 'Arma principale', min: 0.01, def: 1 },
   { key: 'Accuracy', label: 'Precisione', group: 'Arma principale', min: 0, max: 1, pct: true, def: 0.75 },
   { key: 'RocketsPerLaunch', label: 'Razzi lanciati insieme', group: 'Razzi', min: 0, int: true, def: 0 },
+  { key: 'RocketWeapon', label: 'Tipo di razzo', group: 'Razzi', ...pick('RocketWeapon'), def: 'None' },
   { key: 'RocketDamage', label: 'Danno per razzo', group: 'Razzi', min: 0, def: 0 },
   { key: 'RocketInterval', label: 'Intervallo (s)', group: 'Razzi', min: 0.1, def: 10 },
   { key: 'MaxSpeed', label: 'Velocità (cm/s)', group: 'Movimento', min: 1, def: 1800 },
   { key: 'TurnRate', label: 'Virata (gradi/s)', group: 'Movimento', min: 1, def: 60 },
-  { key: 'CombatStyle', label: 'Stile di combattimento', group: 'Movimento', options: ['Aggressive', 'HitAndRun', 'Ranged'], def: 'Aggressive' },
+  { key: 'CombatStyle', label: 'Stile di combattimento', group: 'Movimento', ...pick('CombatStyle'), def: 'Aggressive' },
+  { key: 'EngineSound', label: 'Suono del motore', group: 'Suono del motore', ...pick('EngineSound'), def: 'EngineMain' },
+  { key: 'EngineVolume', label: 'Volume', group: 'Suono del motore', min: 0, max: 5, def: 1.5 }, // 1 = come registrato
+  { key: 'EngineSoundDistance', label: 'Distanza di ascolto (m)', group: 'Suono del motore', min: 10, max: 1000, def: 280 },
+  { key: 'TrailEffect', label: 'VFX della scia', group: 'Scia', ...pick('TrailEffect'), def: 'Ribbon' },
+  { key: 'LootRule', label: 'Regola del bottino', group: 'Bottino', ...pick('LootRule'), def: 'None' },
 ];
 
 // Fazione scritta nel nome di un raider, o '' (unici e creature: la fazione resta modificabile).
@@ -62,6 +77,7 @@ function nameProblem(id) {
 
 function problem(f, v) {
   if (f.text) return typeof v === 'string' && v.length <= f.max ? '' : `${f.label}: testo di al massimo ${f.max} caratteri`;
+  if (f.bool) return typeof v === 'boolean' ? '' : `${f.label}: serve sì o no`;
   if (f.options) return f.options.includes(v) ? '' : `${f.label}: valore non in elenco`;
   if (typeof v !== 'number' || !Number.isFinite(v)) return `${f.label}: serve un numero`;
   if (f.int && !Number.isInteger(v)) return `${f.label}: serve un numero intero`;
@@ -117,17 +133,69 @@ function migrate(db, jsonPath = JSON_PATH) {
 const DAMAGE_PATH = path.join(__dirname, '..', 'data', 'projectile_damage.json');
 const DAMAGE_TARGETS = ['SHIELD', 'HULL', 'ORGANIC', 'GHOST']; // ENTDamageBodyType
 function readDamage(file = DAMAGE_PATH) {
-  if (!fs.existsSync(file)) return { source: '', projectiles: [] };
+  if (!fs.existsSync(file)) return { source: '', projectiles: [], bodies: [] };
   const d = JSON.parse(fs.readFileSync(file, 'utf8'));
   for (const p of d.projectiles) {
     if (!p.id || !p.group) throw new Error('data/projectile_damage.json: riga senza id o group');
     for (const [k, v] of Object.entries(p.damage)) if (!DAMAGE_TARGETS.includes(k) || !(v >= 0)) throw new Error(`data/projectile_damage.json, ${p.id}: ${k} non valido`);
   }
+  // tipo di corpo delle creature, misurato in gioco
+  for (const b of d.bodies = d.bodies || []) if (!b.id || !DAMAGE_TARGETS.includes(b.body) || b.body === 'SHIELD') throw new Error(`data/projectile_damage.json: tipo di corpo non valido per ${b.id || '(senza id)'}`);
+  return d;
+}
+
+// Schede lette da Unreal: { source, fields: [{ key, label, group }], items: [{ id, ... }] }. File assente = scheda vuota.
+function readSheet(name, dir = path.dirname(JSON_PATH)) {
+  const file = path.join(dir, name + '.json');
+  if (!fs.existsSync(file)) return { source: '', fields: [], items: [] };
+  const d = JSON.parse(fs.readFileSync(file, 'utf8')), seen = new Set();
+  for (const f of d.fields) if (!f.key || !f.label || !f.group) throw new Error(`data/${name}.json: colonna senza key, label o group`);
+  for (const r of d.items) {
+    if (!r.id || seen.has(r.id)) throw new Error(`data/${name}.json: id mancante o doppio ${r.id || ''}`);
+    seen.add(r.id);
+    const k = Object.keys(r).find(x => x !== 'id' && !d.fields.some(f => f.key === x));
+    if (k) throw new Error(`data/${name}.json, ${r.id}: campo senza colonna ${k}`);
+  }
+  return d;
+}
+
+// ---- Stili di combattimento: una riga per stile, più Common per i valori comuni. Un valore è un numero o, con pair, [minimo, massimo]. ----
+const STYLES_PATH = path.join(__dirname, '..', 'data', 'combat_styles.json');
+const same = (a, b) => JSON.stringify(a) === JSON.stringify(b);
+const styleParams = (d, id) => (id === 'Common' ? d.commonParams : d.styleParams);
+function styleProblem(params, row) {
+  for (const p of params) {
+    const v = row[p.key], list = p.pair ? v : [v];
+    if (p.pair && (!Array.isArray(v) || v.length !== 2)) return `${p.label}: servono due numeri, minimo e massimo`;
+    for (const n of list) { const e = problem(p, n); if (e) return e; }
+    if (p.pair && v[0] > v[1]) return `${p.label}: il primo numero supera il secondo`;
+  }
+  return row.PassDistance !== undefined && row.PassDistance >= row.AttackDistance ? 'la distanza di passaggio deve restare sotto la distanza di attacco' : '';
+}
+function migrateStyles(db, file = STYLES_PATH) {
+  db.exec('CREATE TABLE IF NOT EXISTS combat_styles (id TEXT PRIMARY KEY, current_json TEXT NOT NULL, original_json TEXT NOT NULL, updated_at TEXT NOT NULL)');
+  const d = JSON.parse(fs.readFileSync(file, 'utf8')), now = new Date().toISOString();
+  for (const s of d.styles) if (!OPTIONS.CombatStyle[s.id]) throw new Error(`data/combat_styles.json: stile ${s.id} assente da new_enemy_options.json`);
+  db.exec('BEGIN IMMEDIATE');
+  try {
+    for (const r of d.rows) {
+      const params = styleParams(d, r.id), err = styleProblem(params, r); if (err) throw new Error(`data/combat_styles.json, ${r.id}: ${err}`);
+      const old = db.prepare('SELECT * FROM combat_styles WHERE id = ?').get(r.id), json = JSON.stringify(r);
+      if (!old) { db.prepare('INSERT INTO combat_styles (id, current_json, original_json, updated_at) VALUES (?, ?, ?, ?)').run(r.id, json, json, now); continue; }
+      if (old.original_json === json) continue;
+      // valori nuovi alla fonte: restano i campi cambiati nell'app, se ancora validi
+      const cur = JSON.parse(old.current_json), orig = JSON.parse(old.original_json); let next = { ...r };
+      for (const p of params) if (cur[p.key] !== undefined && !same(cur[p.key], orig[p.key])) next[p.key] = cur[p.key];
+      if (styleProblem(params, next)) next = r;
+      db.prepare('UPDATE combat_styles SET current_json = ?, original_json = ? WHERE id = ?').run(JSON.stringify(next), json, r.id);
+    }
+    db.exec('COMMIT');
+  } catch (e) { db.exec('ROLLBACK'); throw e; }
   return d;
 }
 
 function create({ db, sendJson, readJsonBody }) {
-  const seeded = migrate(db);
+  const seeded = migrate(db), styles = migrateStyles(db);
   const now = () => new Date().toISOString();
   const get = id => db.prepare('SELECT * FROM new_enemies WHERE id = ?').get(id);
   function payload() {
@@ -138,10 +206,37 @@ function create({ db, sendJson, readJsonBody }) {
   const fail = (res, status, error) => { sendJson(res, status, { error }); return true; };
   const done = res => { sendJson(res, 200, payload()); return true; };
 
+  function stylesPayload() {
+    const items = {}, originals = {};
+    for (const { id } of styles.rows) { const r = db.prepare('SELECT * FROM combat_styles WHERE id = ?').get(id); items[id] = JSON.parse(r.current_json); originals[id] = JSON.parse(r.original_json); }
+    return { styles: styles.styles, styleParams: styles.styleParams, commonParams: styles.commonParams, items, originals };
+  }
+  async function handleStyles(req, res, urlPath) {
+    const base = '/api/combat-styles', ok = () => { sendJson(res, 200, stylesPayload()); return true; };
+    if (urlPath === base && req.method === 'GET') return ok();
+    if (urlPath === base + '/reset-all' && req.method === 'POST') { db.prepare('UPDATE combat_styles SET current_json = original_json, updated_at = ? WHERE current_json <> original_json').run(now()); return ok(); }
+    const m = urlPath.match(/^\/api\/combat-styles\/([A-Za-z]+)(\/revert)?$/);
+    if (!m || req.method !== (m[2] ? 'POST' : 'PUT')) return false;
+    const row = styles.rows.some(r => r.id === m[1]) && db.prepare('SELECT * FROM combat_styles WHERE id = ?').get(m[1]);
+    if (!row) return fail(res, 404, 'stile non trovato: ' + m[1]);
+    let json = row.original_json;
+    if (!m[2]) {
+      const params = styleParams(styles, m[1]), fields = (await readJsonBody(req)).fields || {}, keys = Object.keys(fields), unknown = keys.find(k => !params.some(p => p.key === k));
+      if (!keys.length || unknown) return fail(res, 400, unknown ? 'campo non valido: ' + unknown : 'nessun campo da modificare');
+      const next = { ...JSON.parse(row.current_json), ...fields }, err = styleProblem(params, next);
+      if (err) return fail(res, 400, err);
+      json = JSON.stringify(next);
+    }
+    db.prepare('UPDATE combat_styles SET current_json = ?, updated_at = ? WHERE id = ?').run(json, now(), m[1]);
+    return ok();
+  }
+
   // true se la richiesta è stata gestita qui
   return async function handle(req, res, urlPath) {
     const base = '/api/new-enemies';
     if (urlPath === '/api/projectile-damage' && req.method === 'GET') { sendJson(res, 200, readDamage()); return true; }
+    if (urlPath === '/api/new-enemy-sheets' && req.method === 'GET') { sendJson(res, 200, { weapons: readSheet('new_weapons'), pawns: readSheet('new_pawns') }); return true; }
+    if (/^\/api\/combat-styles(\/|$)/.test(urlPath)) return handleStyles(req, res, urlPath);
     if (urlPath === base && req.method === 'GET') return done(res);
     if (urlPath === base && req.method === 'POST') {
       const b = await readJsonBody(req), id = String(b.id || '').trim();
@@ -181,4 +276,4 @@ function create({ db, sendJson, readJsonBody }) {
   };
 }
 
-module.exports = { create, migrate, check, nameFaction, nameProblem, FIELDS, JSON_PATH, readDamage };
+module.exports = { create, migrate, check, nameFaction, nameProblem, FIELDS, JSON_PATH, readDamage, readSheet, migrateStyles, styleProblem, OPTIONS };

@@ -172,6 +172,14 @@ Sul PC dove lavori con l'Editor Unreal: nell'app clic su **"Agente: non connesso
 - **Controlli**: segnala valori fuori elenco, chiavi mancanti e righe orfane (sola lettura).
 - Gli indirizzi dei fogli Google sono già nell'app (`scripts/sheets_defaults.json`): "Scarica dal foglio" funziona anche sul NAS.
 
+## Novità v0.2.24 (2026-12-30)
+- **New Enemies**: cinque pawn di Limbo (droni ed E-Was) e sette campi nuovi: sempre ostile al giocatore, tipo di razzo, suono del motore, volume, distanza di ascolto, VFX della scia, bottino. L'ID resta visibile scorrendo la tabella.
+- **Combat Styles** (sotto New Enemies): i numeri di Aggressivo, Mordi e fuggi e Da lontano, i valori comuni a tutti i pawn e lo stile di ognuno, tutti modificabili e spiegati.
+- **Weapons** e **Pawns** (sotto New Enemies, sola lettura): proiettile, mesh, VFX, suoni, velocità e danni di ogni arma; mesh, dimensioni, punti di sparo, scia e bottino di ogni pawn.
+- **Danno proiettili**: tipo di corpo delle creature.
+- Le modifiche restano nell'app: non arrivano ancora in Unreal.
+- Per aggiungere pawn: `node scripts/import_new_enemies.js "<cartella con armi.json, pawn.json, stili.json>"`.
+
 ## Novità v0.2.23 (2026-12-29)
 - **Modifica delle celle**: il campo si apre sopra la cella, quindi righe e colonne non si spostano più. Dopo il salvataggio la tabella resta dove l'avevi fatta scorrere.
 

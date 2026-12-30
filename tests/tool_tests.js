@@ -1337,20 +1337,20 @@ test('T56 nuovi nemici: seme, formule dei grafici, limiti, copia, eliminazione, 
   assert.deepEqual(neHead('Razzi lanciati insieme'), ['Razzi', 'lanciati', 'insieme']);
   assert.deepEqual(['0', '1', '2'].map(c => neNextNumber(['RD_Iron_010', 'RD_Iron_110', 'RD_Iron_120'], 'RD_Iron', c)), ['020', '130', '210']);
   assert.equal(neNextNumber(['RD_Iron_090'], 'RD_Iron', '0'), '001', 'fascia piena: primo numero libero');
-  assert.deepEqual(['RD_Iron_010', 'RD_Batiki_010', 'RD_Jammer', 'CR_Ghost_010', 'RD_constructor_010'].map(nameFaction), ['FACTION_IRON', 'FACTION_PIRATES', '', '', '']);
+  assert.deepEqual(['RD_Iron_010', 'RD_Batiki_010', 'RD_Jammer', 'CR_Ghost_010', 'RD_constructor_010', 'RD_EmpireTutorial_010'].map(nameFaction), ['FACTION_IRON', 'FACTION_PIRATES', '', '', '', 'FACTION_EMPIRETRAINING']);
   for (const n of ['RD_Iron_010', 'CR_Zanion_010', 'RD_Jammer', 'RD_Batiki_010', 'RD_MaaLaxmi_020']) assert.equal(nameProblem(n), '', n);
   for (const n of ['RD_Pirates_010', 'RD_Pirates', 'RD_Iron', 'RD_iron_010', 'RD_Boh_010', 'RD_Iron_10', 'RD_Iron_000', 'RD_Iron_310', 'BP_RD_Iron_010', 'Prova']) assert.ok(nameProblem(n), n);
   assert.deepEqual(neStats(e), { ehp: 10500, dps: 1050, threatIndex: 3320 });
   assert.deepEqual([neStats(e, 0).ehp, neStats(e, 2).ehp, neStats(e, 2).dps], [4000, 26500, 1050], 'la difficoltà cambia solo vita e scudo');
   assert.equal(neStats({ ...e, RocketsPerLaunch: 3, RocketDamage: 1000 }).dps, 1350);
-  assert.equal(r.json.fields.length, 17);
-  assert.deepEqual(r.json.items.map(x => x.id + ' ' + x.Name).sort(), ['RD_Batiki_110 Gamma Batiki', 'RD_Batiki_120 Beta Batiki', 'RD_Batiki_130 Alpha Batiki', 'RD_GeneralEnemy_020 Raider Alterizzato', 'RD_Gold_010 Fleece', 'RD_Gold_020 Midas', 'RD_Gold_110 Kimya', 'RD_Iron_010 Xipe', 'RD_Iron_110 Ogun']);
+  assert.equal(r.json.fields.length, 24);
+  assert.deepEqual(r.json.items.map(x => x.id + ' ' + x.Name).sort(), ['RD_Batiki_110 Gamma Batiki', 'RD_Batiki_120 Beta Batiki', 'RD_Batiki_130 Alpha Batiki', 'RD_EmpireTutorial_010 Drone', 'RD_Empire_010 Light E-Was', 'RD_Empire_020 Heavy E-Was', 'RD_GeneralEnemy_010 Drone', 'RD_GeneralEnemy_020 Raider Alterizzato', 'RD_GeneralEnemy_030 Drone', 'RD_Gold_010 Fleece', 'RD_Gold_020 Midas', 'RD_Gold_110 Kimya', 'RD_Iron_010 Xipe', 'RD_Iron_110 Ogun']);
   assert.ok(!/['">](BP|DA)_/.test(fs.readFileSync(path.join(ROOT, 'new_enemies.js'), 'utf8')), 'in pagina solo l\'ID');
   assert.ok(r.json.items.every(x => check(x) === ''));
   const olds = new Set(require('../data/enemies.json').enemies.map(x => x.id));
   assert.ok(require('../data/new_enemies.json').enemies.every(x => !x.replaces || olds.has(x.replaces)), 'il vecchio nemico esiste');
   const put = fields => api('PUT', U, { fields }, AUTH);
-  for (const bad of [{ Integrity: 0 }, { Accuracy: 1.1 }, { RocketsPerLaunch: 1.5 }, { MinDamage: 700 }, { Shield: '5' }, { Faction: 'FACTION_GOLD' }, { Name: 5 }, { CombatStyle: 'Boh' }, { id: 'x' }, {}]) assert.equal((await put(bad)).status, 400, JSON.stringify(bad));
+  for (const bad of [{ Integrity: 0 }, { Accuracy: 1.1 }, { RocketsPerLaunch: 1.5 }, { MinDamage: 700 }, { Shield: '5' }, { Faction: 'FACTION_GOLD' }, { Name: 5 }, { CombatStyle: 'Boh' }, { EngineSound: 'Boh' }, { TrailEffect: '' }, { EngineVolume: 5.1 }, { EngineSoundDistance: 9 }, { bAlwaysHostileToPlayer: 'sì' }, { LootRule: 'Boh' }, { RocketWeapon: 'Laser' }, { id: 'x' }, {}]) assert.equal((await put(bad)).status, 400, JSON.stringify(bad));
   r = await put({ Shield: 6000, CombatStyle: 'Ranged' });
   assert.equal(r.json.items.find(x => x.id === e.id).Shield, 6000);
   assert.equal(r.json.originals[e.id].Shield, 5000);
@@ -1398,7 +1398,7 @@ test('T57 danno dei proiettili: lettura, controlli, effetti e nemici che li usan
   write({ SHIELD: 4, HULL: 0 }); assert.equal(readDamage(f).projectiles[0].damage.SHIELD, 4);
   for (const bad of [{ BOH: 1 }, { HULL: -1 }, { HULL: 'x' }]) { write(bad); assert.throws(() => readDamage(f), /non valido/); }
   assert.deepEqual([undefined, 1, 0, 4, 0.3].map(pdEffect), ['', '', 'immune', 'più danno', 'meno danno']);
-  const en = [{ id: 'a', MainWeapon: 'Laser', RocketsPerLaunch: 0 }, { id: 'b', MainWeapon: 'GatlingIron', RocketsPerLaunch: 1 }];
+  const en = [{ id: 'a', MainWeapon: 'Laser', RocketsPerLaunch: 0 }, { id: 'b', MainWeapon: 'GatlingIron', RocketsPerLaunch: 1, RocketWeapon: 'None' }, { id: 'c', MainWeapon: 'GatlingIron', RocketsPerLaunch: 1, RocketWeapon: 'RocketSlow' }];
   assert.deepEqual([pdUsers({ weapons: ['Laser'] }, en), pdUsers({ weapons: ['Rocket'] }, en), pdUsers({}, en)].map(x => x.map(e => e.id)), [['a'], ['b'], []]);
   const r = await api('GET', '/api/projectile-damage', null, AUTH);
   assert.equal(r.status, 200); assert.equal(r.json.projectiles.length, 26);
@@ -1406,4 +1406,63 @@ test('T57 danno dei proiettili: lettura, controlli, effetti e nemici che li usan
   const { FIELDS } = require('../scripts/new_enemies.js');
   for (const w of FIELDS.find(f => f.key === 'MainWeapon').options) assert.equal(r.json.projectiles.filter(p => p.weapons.includes(w)).length, 1, w);
   assert.equal((await api('PUT', '/api/projectile-damage', {}, AUTH)).status, 404, 'sola lettura');
+  assert.deepEqual([r.json.bodies.length, r.json.bodies.find(b => b.id === 'Zanion').body], [15, 'ORGANIC']);
+  fs.writeFileSync(f, JSON.stringify({ projectiles: [], bodies: [{ id: 'Zanion', body: 'SHIELD' }] })); assert.throws(() => readDamage(f), /tipo di corpo non valido per Zanion/);
+});
+
+test('T58 schede Weapons e Pawns: lettura, controlli e testi', async () => {
+  const { readSheet } = require('../scripts/new_enemies.js'), { nsText } = require('../new_enemies.js');
+  const dir = fs.mkdtempSync(path.join(os.tmpdir(), 'hg-sheet-')), put = d => fs.writeFileSync(path.join(dir, 'x.json'), JSON.stringify(d));
+  assert.deepEqual(readSheet('x', dir), { source: '', fields: [], items: [] }); // file non ancora esportato
+  const fields = [{ key: 'Mesh', label: 'Mesh', group: 'Proiettile' }];
+  put({ fields, items: [{ id: 'Laser', Mesh: '/Game/A/SM_B.SM_B' }] }); assert.equal(readSheet('x', dir).items.length, 1);
+  put({ fields, items: [{ id: 'Laser' }, { id: 'Laser' }] }); assert.throws(() => readSheet('x', dir), /doppio/);
+  put({ fields, items: [{ id: 'Laser', Altro: 1 }] }); assert.throws(() => readSheet('x', dir), /senza colonna Altro/);
+  fs.rmSync(dir, { recursive: true, force: true });
+  assert.deepEqual(['/Game/A/SM_B.SM_B', '/Game/A/BP_X', null, [], ['/Game/A/X', 2], true, 0].map(nsText), ['SM_B', 'X', '—', '—', 'X\n2', 'sì', '0']);
+  // dati veri: una riga per arma che si può scegliere e una per pawn letto
+  const r = (await api('GET', '/api/new-enemy-sheets', null, AUTH)).json, ne = (await api('GET', '/api/new-enemies', null, AUTH)).json;
+  assert.deepEqual(r.weapons.items.map(x => x.id).sort(), [...ne.fields.find(f => f.key === 'MainWeapon').options].sort());
+  assert.deepEqual(r.pawns.items.map(x => x.id).sort(), [...ne.seeded].sort());
+  const { neLabel } = require('../new_enemies.js'), two = [{ id: 'A', Name: 'Drone' }, { id: 'B', Name: 'Drone' }, { id: 'C', Name: 'Ogun' }];
+  assert.deepEqual(two.map(e => neLabel(e, two)), ['Drone (A)', 'Drone (B)', 'Ogun']);
+});
+
+test('T59 stili di combattimento: valori, controlli, cronologia, ripristino, nuova migrazione', async () => {
+  const { migrateStyles } = require('../scripts/new_enemies.js'), { csPair } = require('../new_enemies.js'), B = '/api/combat-styles';
+  let r = await api('GET', B, null, AUTH);
+  assert.deepEqual([r.status, Object.keys(r.json.items), r.json.styleParams.length, r.json.commonParams.length], [200, ['Aggressive', 'HitAndRun', 'Ranged', 'Common'], 8, 23]);
+  assert.ok([...r.json.styleParams, ...r.json.commonParams].every(p => p.label && p.help), 'ogni parametro ha una spiegazione');
+  assert.deepEqual(Object.keys(r.json.items).filter(k => k !== 'Common').sort(), [...(await api('GET', '/api/new-enemies', null, AUTH)).json.fields.find(f => f.key === 'CombatStyle').options].sort());
+  const put = (id, fields) => api('PUT', B + '/' + id, { fields }, AUTH);
+  for (const bad of [{ PassDistance: 8000 }, { AttackTime: 5 }, { AttackTime: [5] }, { AttackTime: [9, 3] }, { AttackTime: [-1, 3] }, { SquadSize: 1.5 }, { HitsToEvade: 0 }, { FireRange: 1 }, {}]) assert.equal((await put('Aggressive', bad)).status, 400, JSON.stringify(bad));
+  assert.equal((await put('Common', { MinSpeedFraction: 1.1 })).status, 400);
+  assert.equal((await put('Boh', { AttackDistance: 1 })).status, 404);
+  r = await put('HitAndRun', { AttackTime: [6, 9.5], SquadSize: 3 });
+  assert.deepEqual([r.json.items.HitAndRun.AttackTime, r.json.originals.HitAndRun.AttackTime], [[6, 9.5], [7, 12]]);
+  assert.ok((await api('GET', '/api/history?q=HitAndRun', null, AUTH)).json.items.some(h => h.field === 'AttackTime' && h.new === '[6,9.5]'));
+  assert.equal((await put('Common', { FireRange: 15000 })).json.items.Common.FireRange, 15000);
+  assert.deepEqual((await api('POST', B + '/HitAndRun/revert', null, AUTH)).json.items.HitAndRun, r.json.originals.HitAndRun);
+  r = await api('POST', B + '/reset-all', null, AUTH); assert.deepEqual(r.json.items, r.json.originals);
+  assert.deepEqual(['10 - 15', '0,8 1.2', '3–4', '7', 'a - 2', '1 - 2 - 3'].map(csPair), [[10, 15], [0.8, 1.2], [3, 4], null, null, null]);
+  // fonte aggiornata: valori nuovi, ma restano quelli cambiati nell'app
+  const { DatabaseSync } = require('node:sqlite'), db = new DatabaseSync(':memory:'), f = path.join(tmp, 'cs.json'), src = require('../data/combat_styles.json');
+  migrateStyles(db); const row = src.rows[0], cur = () => JSON.parse(db.prepare("SELECT current_json AS j FROM combat_styles WHERE id = 'Aggressive'").get().j);
+  db.prepare("UPDATE combat_styles SET current_json = ? WHERE id = 'Aggressive'").run(JSON.stringify({ ...row, AttackTime: [1, 2] }));
+  fs.writeFileSync(f, JSON.stringify({ ...src, rows: [{ ...row, SquadSize: 6 }, ...src.rows.slice(1)] })); migrateStyles(db, f);
+  assert.deepEqual([cur().AttackTime, cur().SquadSize], [[1, 2], 6]);
+  db.close();
+});
+
+test('T60 importazione dei dati di Unreal: pawn nuovi, nomi conservati, messi da parte', () => {
+  const { enemyRows, pawnsSheet } = require('../scripts/import_new_enemies.js'), { check } = require('../scripts/new_enemies.js');
+  const stats = { integrity: 100, shield: 0, shield_recharge_delay: 1, shield_recharge_rate: 0.1, main_weapon: 'Laser', min_damage: 1, max_damage: 2, shots_per_second: 1, accuracy: 0.5, rockets_per_launch: 1, rocket_damage: 5, rocket_interval: 3, max_speed: 100, turn_rate: 10 };
+  const pawn = (id, x) => ({ id, setAside: false, markerName: 'Gioco', faction: 'FACTION_IRON', deathEvent: 'DE_EN-Vecchio', stats, rocketWeapon: 'Rocket', trail: { key: 'Ribbon' }, sound: { key: 'Rumble', volume: 1, distanceMetres: 200 }, loot: { rule: '/Game/X/DA_CR_EN-Tier0_Loot' }, ...x });
+  const src = { pawns: [pawn('RD_Iron_010'), pawn('RD_Iron_020', { alwaysHostileToPlayer: true }), pawn('RD_Iron_030', { setAside: true })] }, styles = { RD_Iron_010: 'Aggressive', RD_Iron_020: 'Ranged' }, warn = [];
+  const rows = enemyRows(src, styles, [{ id: 'RD_Iron_010', Name: 'Mio', previous: ['x'] }, { id: 'RD_Altro' }], new Set(['EN-Vecchio']), m => warn.push(m));
+  assert.deepEqual(rows.map(x => x.id), ['RD_Altro', 'RD_Iron_010', 'RD_Iron_020']);
+  assert.deepEqual([rows[1].Name, rows[1].previous, rows[1].replaces, rows[1].RocketWeapon, rows[1].LootRule, warn.length], ['Mio', ['x'], 'EN-Vecchio', 'None', 'DA_CR_EN-Tier0_Loot', 1]);
+  assert.deepEqual([rows[2].Name, rows[2].bAlwaysHostileToPlayer, rows[2].CombatStyle, check(rows[2])], ['Gioco', true, 'Ranged', '']);
+  assert.throws(() => enemyRows(src, {}, [], new Set()), /manca lo stile/);
+  assert.deepEqual(pawnsSheet(src).items.map(x => x.id), ['RD_Iron_010', 'RD_Iron_020']);
 });
