@@ -13,6 +13,7 @@ Ultimo aggiornamento: 2026-12-30, **versione 0.2.31** (Entities, Modules, Items 
 - **Regole**: come per i pawn. Scrittura in memoria, mai salvata; rifiutata durante un Play o se il valore in Unreal è cambiato dopo il confronto. Non crea e non elimina asset: li elenca.
 - **Non sono differenze**: cella vuota nell'app con valore neutro in Unreal (0, falso, vuoto); segnaposto `[C]`; icona che in Unreal è un materiale; Quality 10 in Unreal (modulo non usato).
 - **Attenzione**: gli script di Unreal che importano dal foglio Google sovrascrivono ciò che si invia dall'app.
+- **Difficoltà**: tolti gli avvisi "più facile che a Normale"; boost e calore più comodi a Difficile sono voluti (Plinio, 2026-12-30: il giocatore può fuggire di più). "In parte" e "No" sono note neutre.
 - **Test**: T70.
 
 ## 0-undecies. Scheda Difficoltà (2026-12-30, v0.2.30)
