@@ -21,7 +21,10 @@ Ultimo aggiornamento: 2026-12-30, **versione 0.2.31** (tutti i dati del gioco co
 - **Difficoltà**: tolti gli avvisi "più facile che a Normale"; boost e calore più comodi a Difficile sono voluti (Plinio, 2026-12-30). "In parte" e "No" sono note neutre.
 - **Difficoltà dei pawn nuovi**: precisione e danno valgono ora anche per le navi nuove (C++ compilato il 30/12, non ancora provato in gioco a Facile e Difficile); creature e fantasmi no.
 - **Ritocchi di Plinio (2026-12-30)**: "Tutti i moduli" è diviso in "Collegati al gioco" e "Non collegati al gioco" (senza icona, `dbmInGame`); Combat Styles senza la tabella "Stile di ogni pawn" (lo stile si cambia in Pawns); nel menu Difficoltà sta accanto a Events, la vecchia Enemies accanto a Localization, Identities non è più gialla.
-- **Test**: T70, T71.
+- **Identities** ha tre pagine: Elenco (senza le colonne Motivo e Riga, che restano nei dati), Widget (`idrules_widget`, tabella `idwidgets`) e RPB (`idrules_rpb`, tabella `idreach`). Ogni valore si cambia con un clic: `PUT /api/grid/<idwidgets|idreach>/:riga {col, value}`, ripristino con `POST .../revert`. "Usato da" apre le identities che usano quella riga. "Confronta con Unreal" legge solo quella sezione.
+- **Crediti e Mining**: pagina gialla vuota (`credits`), i dati li deciderà Plinio.
+- **Da risolvere**: le Station Supply e i quattro moduli senza mesh (`NO_MESH_OK`) sono punti decisi da Plinio e non compaiono più (`decided` in `scripts/quality_checks.js`).
+- **Test**: T70, T71, T72.
 
 ## 0-undecies. Scheda Difficoltà (2026-12-30, v0.2.30)
 

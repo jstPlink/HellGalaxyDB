@@ -193,6 +193,20 @@ module.exports = function createGridHandler({ db, sendJson, readJsonBody, SheetE
       sendJson(res, 200, getGrid('identities'));
       return true;
     }
+    // Widget e RPB delle identities: { col, value } cambia una cella, { revert: true } ripristina la riga. Solo nell'app.
+    if ((m = urlPath.match(/^\/api\/grid\/(idwidgets|idreach)\/(\d+)(\/revert)?$/)) && req.method === (m[3] ? 'POST' : 'PUT')) {
+      const body = m[3] ? { revert: true } : await readJsonBody(req), tab = m[1], rowNo = Number(m[2]), row = q.getRow.get(tab, rowNo);
+      if (!row) { sendJson(res, 404, { error: 'riga non trovata' }); return true; }
+      const headers = JSON.parse(q.meta.get(tab).headers_json), cells = JSON.parse(row.cells_json);
+      const user = String(req.headers['x-hg-user'] ? decodeURIComponent(String(req.headers['x-hg-user'])) : 'sistema').slice(0, 60);
+      const set = (col, value) => { if (cells[col] === value) return; setCell(tab, rowNo, col, value);
+        try { db.prepare('INSERT INTO history (at, user, area, row_id, field, old, new, source) VALUES (?, ?, ?, ?, ?, ?, ?, ?)').run(new Date().toISOString(), user, GRID_TABS[tab].sheetName, cells[0], headers[col], String(cells[col]), value, 'modifica'); } catch (e) { /* cronologia assente */ } };
+      if (body.revert === true) { for (const e of q.edits.all(tab).filter(x => x.row_no === rowNo)) set(e.col, e.original); sendJson(res, 200, getGrid(tab)); return true; }
+      const col = headers.indexOf(body.col), value = String(body.value ?? ''), err = col < 1 ? 'colonna non valida' : ruleProblem(tab, body.col, value, () => q.rows.all(tab).map(r => JSON.parse(r.cells_json)[col]));
+      if (err) { sendJson(res, 400, { error: err }); return true; }
+      set(col, value); sendJson(res, 200, getGrid(tab));
+      return true;
+    }
     if ((m = urlPath.match(new RegExp('^/api/sync/pull/grid/(' + names + ')$'))) && req.method === 'POST') {
       const body = await readJsonBody(req);
       sendJson(res, 200, await pull(GRID_TABS[m[1]], { apply: query.get('apply') === '1', csv: typeof body.csv === 'string' ? body.csv : '' }));
@@ -218,5 +232,13 @@ module.exports = function createGridHandler({ db, sendJson, readJsonBody, SheetE
   handle.setCell = setCell;
   return handle;
 };
+// Valori ammessi nelle tabelle dei widget e degli RPB.
+const RULE_ENUMS = { ShowDiscoveredNotification: ['Never', 'OneTime', 'Always'], OcclusionRule: ['NONE', 'INVISIBLE', 'TRANSPARENT'], ShowOnScan: ['Never', 'OnlyInRange', 'Always'] };
+const RULE_NUMBERS = ['MaxDistToShow', 'MaxDistToShowDetails', 'MaxDistanceToForce', 'IntegrityPercToHide', 'MinScale', 'MaxScale', 'MinScaleDistance', 'MaxScaleDistance', 'Range'];
+function ruleProblem(tab, name, value, known) {
+  if (RULE_NUMBERS.includes(name)) { const n = Number(value), max = name === 'IntegrityPercToHide' ? 1 : 1e9; return /^\d+(\.\d+)?$/.test(value) && n <= max ? '' : `${name}: serve un numero da 0 a ${max}`; }
+  const list = RULE_ENUMS[name] || (name === 'DefaultGameState' ? known().filter(Boolean) : ['TRUE', 'FALSE']);
+  return list.includes(value) ? '' : `${name}: valori ammessi ${[...new Set(list)].join(', ')}`;
+}
 module.exports.parseGrid = parseGrid;
 module.exports.GRID_TABS = GRID_TABS;

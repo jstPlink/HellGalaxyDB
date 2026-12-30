@@ -1763,6 +1763,18 @@ test('T70 Entities, Modules, Cargo/Loot e Items con Unreal: confronto per sezion
   }
 });
 
+test('T72 Identities: widget e RPB modificabili, con limiti e ripristino', async () => {
+  const load = (tab, csv) => api('POST', '/api/sync/pull/grid/' + tab + '?apply=1', { csv }, AUTH);
+  await load('idwidgets', 'WidgetID,MaxDistToShow,ForceShow,OcclusionRule\nIW_A,5000,FALSE,NONE\nIW_B,0,TRUE,INVISIBLE\n'); await load('idreach', 'ReachPointID,IsTrigger,Range,DefaultGameState,IgnoreGameState\nRPB_A,TRUE,7000.00,SAFE,FALSE\nRPB_B,FALSE,0.00,FIGHT,TRUE\n');
+  const get = async t => (await api('GET', '/api/grid/' + t, null, AUTH)).json, w = await get('idwidgets'), col = w.headers.indexOf('MaxDistToShow'), was = w.rows[0][col];
+  let r = await api('PUT', '/api/grid/idwidgets/2', { col: 'MaxDistToShow', value: '1234' }, AUTH); assert.equal(r.status, 200); assert.equal(r.json.rows[0][col], '1234'); assert.equal(r.json.edits.length, 1);
+  for (const b of [{ col: 'MaxDistToShow', value: '-1' }, { col: 'ForceShow', value: 'forse' }, { col: 'OcclusionRule', value: 'X' }, { col: 'WidgetID', value: 'IW_X' }, { col: 'Nulla', value: '1' }]) assert.equal((await api('PUT', '/api/grid/idwidgets/2', b, AUTH)).status, 400, JSON.stringify(b));
+  assert.equal((await api('PUT', '/api/grid/idreach/2', { col: 'DefaultGameState', value: 'FIGHT' }, AUTH)).status, 200);
+  assert.equal((await api('PUT', '/api/grid/idreach/9999', { col: 'Range', value: '1' }, AUTH)).status, 404);
+  r = await api('POST', '/api/grid/idwidgets/2/revert', null, AUTH); assert.equal(r.json.rows[0][col], was); assert.equal(r.json.edits.length, 0);
+  assert.equal((await api('PUT', '/api/grid/idreach/2', { revert: true }, AUTH)).json.edits.length, 0);
+});
+
 test('T71 Quest, passi, identities, corpi, stazioni, DA_SUI, eventi e testi con Unreal', async () => {
   if (!mcp || !mcp.listening) await startMockMcp();
   const full = path.join(tmp, 'full2.db'); fs.copyFileSync(path.join(ROOT, 'data', 'hellgalaxy.db'), full); await stopServer(); await startServer({ HG_DB_PATH: full });

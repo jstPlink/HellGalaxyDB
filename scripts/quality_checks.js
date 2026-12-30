@@ -8,11 +8,14 @@ const RARITIES = ['Salvage', 'Common', 'Uncommon', 'Rare', 'Epic', 'Legendary', 
 const BOOLS = ['TRUE', 'FALSE'];
 const isNum = v => /^-?\d+(\.\d+)?$/.test(String(v ?? '').trim());
 const MAX = 40;
+// Punti già decisi da Plinio: non sono avvisi. Le Station Supply restano tutte; quattro moduli restano senza mesh (mancano anche in Unreal).
+const NO_MESH_OK = ['MOD08-Gun_M', 'MOD20-Blades', 'MOD66-BladeGatling', 'MOD68-HeliconEngine'];
+const decided = (code, item) => { const id = String(item).split(/ → | = | \(/)[0]; return (/^COL-StationSupply_/.test(id) && ['ent-label', 'ent-icon', 'unreal-zero'].includes(code)) || (NO_MESH_OK.includes(id) && ['mod-no-mesh', 'unreal-zero'].includes(code)); };
 
 // data: { entities:[json], modules:[json], modEff:{id:{StaticMesh:{v}}}, cargo:[json], items:[json], locKeys:Set|null, locEnglish:Map|null, links:{id:{tag}} }
 function runChecks(data) {
   const out = [];
-  const add = (code, severity, title, hint, ids) => { if (ids.length) out.push({ code, severity, title, hint, count: ids.length, items: ids.slice(0, MAX) }); };
+  const add = (code, severity, title, hint, all) => { const ids = all.filter(x => !decided(code, x)); if (ids.length) out.push({ code, severity, title, hint, count: ids.length, items: ids.slice(0, MAX) }); };
   // valore effettivo (foglio, altrimenti letto da Unreal): un nome o un'icona presi da Unreal non sono "vuoti"
   const val = (e, k) => { const ef = data.entEff && data.entEff[e['(ID)']] && data.entEff[e['(ID)']][k]; return ef && ef.v !== undefined ? ef.v : e[k]; };
   const ents = data.entities, entIds = new Set(ents.map(e => e['(ID)']));

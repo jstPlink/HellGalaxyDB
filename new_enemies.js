@@ -519,7 +519,7 @@ function ueRender(){
 }
 // Una sezione per volta: ogni lettura è breve e, se una non riesce, le altre si vedono lo stesso. only = rilegge solo quella e tiene le altre.
 async function ueReadAll(me, only){
-  const old = me.old, areas = (await apiGet('/api/unreal-data/areas')).areas, out = { parts: [], diffs: [], compared: 0, missing: [], unsaved: [] };
+  const old = me.old, areas = (await apiGet('/api/unreal-data/areas')).areas.filter(a => !me.only || a.id === me.only), out = { parts: [], diffs: [], compared: 0, missing: [], unsaved: [] };
   for(const [i, a] of areas.entries()){
     let d = old && only && a.id !== only ? { parts: old.parts.filter(p => p.area === a.id), diffs: old.diffs.filter(x => x.kind === a.id) } : null;
     if(!d){
@@ -531,8 +531,9 @@ async function ueReadAll(me, only){
   }
   return out;
 }
-async function ueCompare(src, done){
-  const prev = ueState && ueState.src === src ? ueState : {}, was = prev.area || '', me = ueState = { src, old: prev.data || prev.old, reload: prev.reload, busy: 'Leggo i valori da Unreal&hellip;', done }; ueRender();
+async function ueCompare(src, done, only){ // only = una sola sezione dei dati
+  if(done) only = ueState && ueState.only;
+  const prev = ueState && ueState.src === src && ueState.only === only ? ueState : {}, was = prev.area || '', me = ueState = { src, only, old: prev.data || prev.old, reload: prev.reload, busy: 'Leggo i valori da Unreal&hellip;', done }; ueRender();
   try{ const data = src === 'data' ? await ueReadAll(me, was && done ? was : '') : await ueCall(UE_SRC[src].url + 'preview'); if(ueState !== me) return; Object.assign(me, { busy: '', data, area: data.parts ? was || (data.parts.find(p => p.diffs) || data.parts[0]).area : '', choice: data.diffs.map(d => { const c = UE_SIDES[d.side][1]; return c === 'send' && d.canSend === false || c === 'take' && (d.canTake === false || d.emptyInUnreal) ? '' : c; }) }); }
   catch(err){ if(ueState !== me) return; Object.assign(me, { busy: '', error: (done && done.written.length ? done.written.length + ' valori scritti in Unreal, ma la rilettura non è riuscita. ' : '') + err.message, code: err.code }); }
   ueRender();
@@ -550,10 +551,10 @@ async function ueReload(area){
 function neRefresh(){ renderNewEnemies(); renderAbilities(); renderCombatStyles(); renderLoot(); }
 function ueInit(){
   document.addEventListener('click', e => {
-    const open = e.target.closest('[data-ue-open]'); if(open) return ueCompare(open.dataset.ueOpen || 'pawns');
+    const open = e.target.closest('[data-ue-open]'); if(open) return ueCompare(open.dataset.ueOpen || 'pawns', undefined, open.dataset.ueOnly);
     const ar = e.target.closest('#ueOverlay [data-ue-area]'); if(ar){ ueState.area = ar.dataset.ueArea; ueState.done = null; return ueRender(); }
     const b = e.target.closest('#ueOverlay [data-ue]'); if(!b) return; const a = b.dataset.ue;
-    if(a === 'close'){ const reload = ueState.reload; ueState = null; ueRender(); if(reload) location.reload(); } else if(a === 'again') ueCompare(ueState.src); else if(a === 'apply') ueApply(); else if(a === 'agent'){ ueState = null; ueRender(); showAgentHelp(); }
+    if(a === 'close'){ const reload = ueState.reload; ueState = null; ueRender(); if(reload) location.reload(); } else if(a === 'again') ueCompare(ueState.src, undefined, ueState.only); else if(a === 'apply') ueApply(); else if(a === 'agent'){ ueState = null; ueRender(); showAgentHelp(); }
   });
   document.addEventListener('change', e => { const s = e.target.closest('#ueOverlay [data-ue-pick]'); if(!s) return; ueState.choice[Number(s.dataset.uePick)] = s.value; const [x, y] = ueCount(), b = document.querySelector('#ueOverlay [data-ue="apply"]'); b.textContent = ueApplyLabel(); b.disabled = !(x + y); });
 }
