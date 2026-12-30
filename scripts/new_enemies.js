@@ -11,7 +11,8 @@
 //   POST   /api/new-enemies/reset-all
 //   DELETE /api/new-enemies/:id            solo per i nemici aggiunti dall'app
 //   GET    /api/projectile-damage          data/projectile_damage.json, sola lettura (scheda Danno proiettili)
-//   GET    /api/game-difficulty            data/difficulty.json, sola lettura (scheda Difficoltà)
+//   GET    /api/game-difficulty            parametri di DA_DifficultyConfig (scheda Difficoltà, data/difficulty.json): easy e hard correnti, original, unreal = percorso della proprietà, type, min, max
+//   PUT    /api/game-difficulty/:id        {fields: easy, hard}, id = Gruppo.Parametro; POST .../:id/revert e /api/game-difficulty/reset-all
 //   GET    /api/new-enemy-sheets           data/new_weapons.json (pagina Weapons) data/new_pawns.json (suggerimenti della pagina Pawns) e data/loot.json (pagina Bottino), sola lettura
 //   GET    /api/combat-styles              {styles, styleParams, commonParams, items, originals} (pagina Combat Styles)
 //   PUT    /api/combat-styles/:id          {fields}     id = Aggressive, HitAndRun, Ranged o Common (valori comuni a tutti i pawn)
@@ -278,11 +279,13 @@ function readLoot(file = path.join(path.dirname(JSON_PATH), 'loot.json')) {
 }
 
 // Parametri di difficoltà del gioco (DA_DifficultyConfig): easy, normal, hard; normal null = resta il valore proprio.
+const DIFFICULTY_EDIT = ['easy', 'hard'];
+function difficultyProblem(p, v) { const k = DIFFICULTY_EDIT.find(x => typeof v[x] !== 'number' || !Number.isFinite(v[x]) || v[x] < p.min || v[x] > p.max); return k ? `${k === 'easy' ? 'Facile' : 'Difficile'}: serve un numero da ${p.min} a ${p.max}` : ''; }
 function readDifficulty(file = path.join(path.dirname(JSON_PATH), 'difficulty.json')) {
   const d = JSON.parse(fs.readFileSync(file, 'utf8')), seen = new Set(), num = v => typeof v === 'number' && v >= 0;
   for (const p of d.parameters) {
     const id = p.group + '.' + p.key, ok = ['Enemies', 'Turrets', 'Player', 'Economy'].includes(p.group) && p.label && p.effect && p.appliesTo && ['yes', 'partial', 'no'].includes(p.status) && ['up', 'down'].includes(p.harderWhen)
-      && num(p.easy) && num(p.hard) && (p.mode === 'multiply' ? p.normal === 1 : p.mode === 'override' && p.normal === null) && Array.isArray(p.usedBy) && (p.status === 'no') === !p.usedBy.length;
+      && p.type === 'float' && num(p.min) && p.max > p.min && !difficultyProblem(p, p) && ['easy', 'hard'].every(k => p.unreal && p.unreal[k] === id + '.' + (k === 'easy' ? 'Easy' : 'Hard')) && (p.mode === 'multiply' ? p.normal === 1 : p.mode === 'override' && p.normal === null) && Array.isArray(p.usedBy) && (p.status === 'no') === !p.usedBy.length;
     if (!ok || seen.has(id)) throw new Error(`data/difficulty.json: parametro non valido o doppio ${id}`);
     seen.add(id);
   }
@@ -352,8 +355,24 @@ function migrateFactions(db, file = FACTIONS_PATH) {
   return rows.map(r => r.id);
 }
 
+// Una riga per parametro con i soli valori modificabili; se la fonte cambia restano le modifiche fatte nell'app.
+function migrateDifficulty(db, file) {
+  db.exec('CREATE TABLE IF NOT EXISTS game_difficulty (id TEXT PRIMARY KEY, current_json TEXT NOT NULL, original_json TEXT NOT NULL, updated_at TEXT NOT NULL)');
+  const d = readDifficulty(file), now = new Date().toISOString(), ids = d.parameters.map(p => p.group + '.' + p.key);
+  d.parameters.forEach((p, i) => {
+    const id = ids[i], r = { id, easy: p.easy, hard: p.hard }, json = JSON.stringify(r), old = db.prepare('SELECT * FROM game_difficulty WHERE id = ?').get(id);
+    if (!old) { db.prepare('INSERT INTO game_difficulty (id, current_json, original_json, updated_at) VALUES (?, ?, ?, ?)').run(id, json, json, now); return; }
+    if (old.original_json === json) return;
+    const cur = JSON.parse(old.current_json), orig = JSON.parse(old.original_json), next = { ...r };
+    for (const k of DIFFICULTY_EDIT) if (cur[k] !== orig[k]) next[k] = cur[k];
+    db.prepare('UPDATE game_difficulty SET current_json = ?, original_json = ? WHERE id = ?').run(JSON.stringify(next), json, id);
+  });
+  for (const { id } of db.prepare('SELECT id FROM game_difficulty').all()) if (!ids.includes(id)) db.prepare('DELETE FROM game_difficulty WHERE id = ?').run(id);
+  return d;
+}
+
 function create({ db, sendJson, readJsonBody }) {
-  const seeded = migrate(db), styles = migrateStyles(db), factionIds = migrateFactions(db);
+  const seeded = migrate(db), styles = migrateStyles(db), factionIds = migrateFactions(db), difficulty = migrateDifficulty(db);
   const now = () => new Date().toISOString();
   const get = id => db.prepare('SELECT * FROM new_enemies WHERE id = ?').get(id);
   function payload() {
@@ -408,11 +427,31 @@ function create({ db, sendJson, readJsonBody }) {
     return ok();
   }
 
+  async function handleDifficulty(req, res, urlPath) {
+    const base = '/api/game-difficulty', row = id => db.prepare('SELECT * FROM game_difficulty WHERE id = ?').get(id);
+    const ok = () => { sendJson(res, 200, { ...difficulty, parameters: difficulty.parameters.map(p => { const id = p.group + '.' + p.key, r = row(id), c = JSON.parse(r.current_json), o = JSON.parse(r.original_json); return { ...p, id, easy: c.easy, hard: c.hard, original: { easy: o.easy, hard: o.hard } }; }) }); return true; };
+    if (urlPath === base && req.method === 'GET') return ok();
+    if (urlPath === base + '/reset-all' && req.method === 'POST') { db.prepare('UPDATE game_difficulty SET current_json = original_json, updated_at = ? WHERE current_json <> original_json').run(now()); return ok(); }
+    const m = urlPath.match(/^\/api\/game-difficulty\/([A-Za-z.]+)(\/revert)?$/);
+    if (!m || req.method !== (m[2] ? 'POST' : 'PUT')) return false;
+    const p = difficulty.parameters.find(x => x.group + '.' + x.key === m[1]);
+    if (!p) return fail(res, 404, 'parametro non trovato: ' + m[1]);
+    let json = row(m[1]).original_json;
+    if (!m[2]) {
+      const fields = (await readJsonBody(req)).fields || {}, keys = Object.keys(fields), unknown = keys.find(k => !DIFFICULTY_EDIT.includes(k));
+      if (!keys.length || unknown) return fail(res, 400, unknown ? 'campo non modificabile: ' + unknown : 'nessun campo da modificare');
+      const next = { ...JSON.parse(row(m[1]).current_json), ...fields }, err = difficultyProblem(p, next); if (err) return fail(res, 400, err);
+      json = JSON.stringify(next);
+    }
+    db.prepare('UPDATE game_difficulty SET current_json = ?, updated_at = ? WHERE id = ?').run(json, now(), m[1]);
+    return ok();
+  }
+
   // true se la richiesta è stata gestita qui
   return async function handle(req, res, urlPath) {
     const base = '/api/new-enemies';
     if (urlPath === '/api/projectile-damage' && req.method === 'GET') { sendJson(res, 200, readDamage()); return true; }
-    if (urlPath === '/api/game-difficulty' && req.method === 'GET') { sendJson(res, 200, readDifficulty()); return true; }
+    if (/^\/api\/game-difficulty(\/|$)/.test(urlPath)) return handleDifficulty(req, res, urlPath);
     if (urlPath === '/api/new-enemy-sheets' && req.method === 'GET') { sendJson(res, 200, { weapons: readSheet('new_weapons'), pawns: readSheet('new_pawns'), loot: readLoot() }); return true; }
     if (/^\/api\/combat-styles(\/|$)/.test(urlPath)) return handleStyles(req, res, urlPath);
     if (/^\/api\/factions(\/|$)/.test(urlPath)) return handleFactions(req, res, urlPath);
@@ -456,4 +495,4 @@ function create({ db, sendJson, readJsonBody }) {
   };
 }
 
-module.exports = { create, migrate, check, nameFaction, nameProblem, kindOf, fieldsOf, FIELDS, ATTACK_FIELDS, JSON_PATH, readDamage, readSheet, readLoot, migrateStyles, migrateFactions, factionProblem, styleProblem, OPTIONS };
+module.exports = { migrateDifficulty, readDifficulty, create, migrate, check, nameFaction, nameProblem, kindOf, fieldsOf, FIELDS, ATTACK_FIELDS, JSON_PATH, readDamage, readSheet, readLoot, migrateStyles, migrateFactions, factionProblem, styleProblem, OPTIONS };

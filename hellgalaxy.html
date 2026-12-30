@@ -5397,7 +5397,7 @@ async function init(){
   }
   try{
     await loadNewEnemies();
-    await loadProjectileDamage(); await loadDifficulty(); await loadNewSheets();
+    await loadProjectileDamage(); await loadNewSheets();
   }catch(err){
     console.error('Impossibile caricare /api/new-enemies', err);
   }

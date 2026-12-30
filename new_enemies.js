@@ -6,18 +6,19 @@ const NE_LEVELS = [['Facile', .5, .25], ['Normale', 1, 1], ['Difficile', 3, 2]];
 let NE = { items: [], originals: {}, seeded: [], fields: [], attackFields: [], kinds: {}, factions: {} };
 let neUi = { search: '', kind: '', level: 1, sortKey: 'threatIndex', sortDir: -1, form: null };
 
-async function loadNewEnemies(){ [NE, CS, FA] = await Promise.all([apiGet('/api/new-enemies'), apiGet('/api/combat-styles'), apiGet('/api/factions')]); }
+async function loadNewEnemies(){ [NE, CS, FA] = await Promise.all([apiGet('/api/new-enemies'), apiGet('/api/combat-styles'), apiGet('/api/factions')]); await loadDifficulty(); }
 // Tipo di pawn dal prefisso dell'ID e campi di quel tipo.
 function neKind(id){ const k = id.slice(0, 3); return k === 'CR_' ? 'CR' : k === 'GH_' ? 'GH' : 'RD'; }
 function neFields(kind){ return NE.fields.filter(f => f.kinds.includes(kind)); }
 function neField(id, key){ return neFields(neKind(id)).find(f => f.key === key); }
 function neDirty(e){ const o = NE.originals[e.id]; return !!o && neFields(neKind(e.id)).some(f => !csSame(o[f.key], e[f.key])); }
-function neDirtyCount(){ return NE.items.filter(neDirty).length + csDirtyIds().length + FA.items.filter(faDirty).length; }
+function neDirtyCount(){ return NE.items.filter(neDirty).length + csDirtyIds().length + FA.items.filter(faDirty).length + DF.parameters.filter(dfDirty).length; }
 function neLocalChanges(add, diff){ NE.items.filter(neDirty).forEach(e => add('New Enemies › Pawns', e.id, diff(neFlat(e), neFlat(NE.originals[e.id]), neFields(neKind(e.id)).map(f => f.key)), '/api/new-enemies/' + encodeURIComponent(e.id) + '/revert'));
   csDirtyIds().forEach(id => add('New Enemies › Combat Styles', csName(id), diff(CS.items[id], CS.originals[id], Object.keys(CS.items[id])), '/api/combat-styles/' + id + '/revert'));
-  const flat = f => ({ ...f, Icon: f.Icon ? 'immagine' + f.Icon.length : 'nessuna' }); FA.items.filter(faDirty).forEach(f => add('New Enemies › Fazioni', f.Name, diff(flat(f), flat(FA.originals[f.id]), ['Name', 'Color', 'Icon']), '/api/factions/' + f.id + '/revert')); }
+  const flat = f => ({ ...f, Icon: f.Icon ? 'immagine' + f.Icon.length : 'nessuna' }); FA.items.filter(faDirty).forEach(f => add('New Enemies › Fazioni', f.Name, diff(flat(f), flat(FA.originals[f.id]), ['Name', 'Color', 'Icon']), '/api/factions/' + f.id + '/revert'));
+  DF.parameters.filter(dfDirty).forEach(p => add('Difficoltà', p.label, diff({ Facile: p.easy, Difficile: p.hard }, { Facile: p.original.easy, Difficile: p.original.hard }, ['Facile', 'Difficile']), '/api/game-difficulty/' + p.id + '/revert')); }
 function neFlat(e){ return e.SpecialAttacks ? { ...e, SpecialAttacks: JSON.stringify(e.SpecialAttacks) } : e; }
-async function neResetAll(){ NE = await apiSend('/api/new-enemies/reset-all', 'POST'); CS = await apiSend('/api/combat-styles/reset-all', 'POST'); FA = await apiSend('/api/factions/reset-all', 'POST'); }
+async function neResetAll(){ NE = await apiSend('/api/new-enemies/reset-all', 'POST'); CS = await apiSend('/api/combat-styles/reset-all', 'POST'); FA = await apiSend('/api/factions/reset-all', 'POST'); DF = await apiSend('/api/game-difficulty/reset-all', 'POST'); dfApplyLevels(DF); }
 const NE_LOCAL = '<button class="btn go small" data-ue-open title="Confronta i valori con l\'Editor aperto e scegli cosa inviare">Confronta con Unreal</button>';
 // Armi usate da un pawn: la principale, quella dello scatto e, se lancia razzi, il suo tipo di razzo (None = quello comune).
 function neWeaponsOf(e){ return [...new Set([e.MainWeapon, e.DashWeapon].filter(w => w && w !== 'None'))].concat(e.RocketsPerLaunch > 0 ? [!e.RocketWeapon || e.RocketWeapon === 'None' ? 'Rocket' : e.RocketWeapon] : []); }
@@ -338,7 +339,7 @@ function renderLoot(){
     + (all.length ? '' : '<div class="qe-note">Nessun pawn trovato.</div>'));
 }
 
-/* ---- DATABASE › Difficoltà (sola lettura): parametri di DA_DifficultyConfig, cosa cambiano e se il gioco li legge ---- */
+/* ---- DATABASE › Difficoltà: parametri di DA_DifficultyConfig, cosa cambiano e se il gioco li legge. Si modificano Facile e Difficile; Normale è la base ---- */
 let DF = { parameters: [] };
 const DF_GROUPS = [['Enemies', 'Nemici'], ['Turrets', 'Torrette'], ['Player', 'Giocatore'], ['Economy', 'Economia']];
 const DF_STATUS = { yes: ['Sì', 'var(--r-uncommon)'], partial: ['In parte', 'var(--r-legendary)'], no: ['No', '#d93025'] };
@@ -346,18 +347,29 @@ const DF_LEVELS = [['easy', 'Facile'], ['normal', 'Normale'], ['hard', 'Difficil
 async function loadDifficulty(){ DF = await apiGet('/api/game-difficulty'); dfApplyLevels(DF); }
 // Pawns usa gli stessi moltiplicatori di scafo e scudo mostrati qui.
 function dfApplyLevels(d){ const get = k => d.parameters.find(p => p.group === 'Enemies' && p.key === k), hp = get('IntegrityMultiplier'), sh = get('ShieldMultiplier'); if(hp && sh) DF_LEVELS.forEach(([k], i) => { NE_LEVELS[i][1] = hp[k]; NE_LEVELS[i][2] = sh[k]; }); }
+function dfDirty(p){ return p.easy !== p.original.easy || p.hard !== p.original.hard; }
 function dfShow(p, k){ const v = p[k]; return v === null ? 'valore proprio' : p.mode === 'override' ? Math.round(v * 100) + '%' : '×' + v.toLocaleString('it-IT', { maximumFractionDigits: 2 }); }
 // Il valore di Difficile rende il gioco più facile di Normale? (gli override non hanno un valore di Normale con cui confrontarsi)
 function dfOdd(p){ return p.mode === 'multiply' && (p.harderWhen === 'up' ? p.hard < p.normal : p.hard > p.normal); }
 function renderDifficulty(){
   const id = escapeHtml, all = DF.parameters, st = s => all.filter(p => p.status === s).length;
-  const cell = (p, k) => '<td class="num-cell' + (k === 'easy' ? ' qe-first' : '') + (p[k] === null || p[k] === 1 && p.mode === 'multiply' ? ' qe-dim"' : '" style="color:var(--text);font-weight:600"') + '>' + dfShow(p, k) + (k === 'hard' && dfOdd(p) ? '<div style="font-size:11px;font-weight:400;line-height:1.3;color:var(--r-legendary)">più facile che a Normale</div>' : '') + '</td>';
-  const row = p => '<tr><td title="' + id(p.group + '.' + p.key) + '"><strong>' + id(p.label) + '</strong></td>' + DF_LEVELS.map(([k]) => cell(p, k)).join('')
+  const cell = (p, k) => '<td' + (k === 'normal' ? '' : ' data-df="' + id(p.id) + '" data-k="' + k + '" title="' + id(p.unreal[k]) + ' · da ' + dfShow({ ...p, [k]: p.min }, k) + ' a ' + dfShow({ ...p, [k]: p.max }, k) + (p[k] !== p.original[k] ? ' · originale: ' + dfShow({ ...p, [k]: p.original[k] }, k) : '') + '"') + ' class="num-cell' + (k === 'normal' ? '' : ' editable-cell') + (k === 'easy' ? ' qe-first' : '') + (p[k] === null || p[k] === 1 && p.mode === 'multiply' && (k === 'normal' || p.original[k] === 1) ? ' qe-dim"' : '" style="font-weight:600;color:var(--' + (k !== 'normal' && p[k] !== p.original[k] ? 'accent' : 'text') + ')"') + '>' + dfShow(p, k) + (k === 'hard' && dfOdd(p) ? '<div style="font-size:11px;font-weight:400;line-height:1.3;color:var(--r-legendary)">più facile che a Normale</div>' : '') + '</td>';
+  const row = p => '<tr><td title="' + id(p.group + '.' + p.key) + '"><strong>' + id(p.label) + '</strong>' + (dfDirty(p) ? ' <button class="btn ghost small" data-df-revert="' + id(p.id) + '" style="padding:2px 6px;font-size:10px" title="Ripristina i valori originali">↺</button>' : '') + '</td>' + DF_LEVELS.map(([k]) => cell(p, k)).join('')
     + '<td class="qe-first" style="white-space:normal">' + id(p.effect) + '</td><td class="qe-first nowrap"' + (p.usedBy.length ? ' title="Letto da: ' + id(p.usedBy.map(u => u.split('/').pop()).join(', ')) + '"' : '') + '><strong style="color:' + DF_STATUS[p.status][1] + '">' + DF_STATUS[p.status][0] + '</strong></td><td style="white-space:normal">' + id(p.appliesTo) + '</td></tr>';
-  document.getElementById('panel-difficulty').innerHTML = '<div class="stats">' + qeStat([['Parametri', all.length, true], ['Con effetto', st('yes')], ['In parte', st('partial')], ['Senza effetto', st('no')]]) + '</div>'
-    + '<div class="toolbar"><span class="qe-dim">Normale è la base del gioco. × moltiplica il valore di partenza; una percentuale lo sostituisce. "Effetto oggi" viene dalla lettura dei file del gioco, non da una prova in gioco.</span><span class="ne-local">Sola lettura: i valori si cambiano in Unreal, in ' + id((DF.asset || '').split('/').pop()) + '</span></div>'
+  document.getElementById('panel-difficulty').innerHTML = '<div class="stats">' + qeStat([['Parametri', all.length, true], ['Con effetto', st('yes')], ['In parte', st('partial')], ['Senza effetto', st('no')], ['Modificati', all.filter(dfDirty).length]]) + '</div>'
+    + '<div class="toolbar"><span class="qe-dim">Normale è la base del gioco. × moltiplica il valore di partenza; una percentuale lo sostituisce. Clicca Facile o Difficile per modificare. "Effetto oggi" viene dalla lettura dei file del gioco, non da una prova in gioco.</span>' + NE_LOCAL + '</div>'
     + DF_GROUPS.map(([g, name]) => '<h3 class="qe-h">' + name + ' <span class="qe-dim">' + all.filter(p => p.group === g).length + '</span></h3><div class="table-shell"><div class="table-scroll"><table class="qe-table" style="width:100%;table-layout:fixed"><colgroup><col style="width:17%"><col style="width:8%"><col style="width:9%"><col style="width:10%"><col style="width:26%"><col style="width:12%"><col style="width:18%"></colgroup><thead><tr><th>Parametro</th>' + DF_LEVELS.map(([k, n]) => '<th' + (k === 'easy' ? ' class="qe-first"' : '') + '>' + n + '</th>').join('') + '<th class="qe-first">Cosa cambia</th><th class="qe-first">Effetto oggi</th><th>Su chi</th></tr></thead><tbody>' + all.filter(p => p.group === g).map(row).join('') + '</tbody></table></div></div>').join('');
 }
+
+async function dfSend(url, method, body){
+  try{
+    const res = await apiFetch('/api/game-difficulty/' + url, { method, headers: { 'Content-Type': 'application/json' }, body: body ? JSON.stringify(body) : undefined }), d = await res.json();
+    if(res.ok){ DF = d; dfApplyLevels(DF); } else showToast('Modifica non riuscita: ' + (d.error || 'errore del server'));
+  }catch(err){ showToast('Impossibile salvare la modifica'); }
+  renderDifficulty(); renderDirtyPill();
+}
+// Le percentuali si scrivono come si leggono (65), nel database e in Unreal restano 0,65.
+function dfEdit(td){ const p = DF.parameters.find(x => x.id === td.dataset.df), k = td.dataset.k, s = p.mode === 'override' ? 100 : 1; qeEditCell(td, Math.round(p[k] * s * 1e4) / 1e4, v => dfSend(p.id, 'PUT', { fields: { [k]: Math.round(v / s * 1e6) / 1e6 } })); }
 
 /* ---- New Enemies › Combat Styles: numeri di ogni stile, valori comuni a tutti i pawn e stile di ogni pawn ---- */
 let CS = { styles: [], styleParams: [], commonParams: [], items: {}, originals: {} };
@@ -527,6 +539,7 @@ function neInit(){
     else if(b && b.dataset.faDo === 'clear') faSend(id, 'PUT', { fields: { Icon: '' } });
     else if(b) row.querySelector('input[type=file]').click();
     else if(td && !e.target.closest('input')) neEditText(td, faGet(id).Name, 40, v => v ? faSend(id, 'PUT', { fields: { Name: v } }) : renderFactions()); });
+  document.getElementById('panel-difficulty').addEventListener('click', e => { const b = e.target.closest('[data-df-revert]'), td = e.target.closest('td[data-df]'); if(b) dfSend(b.dataset.dfRevert + '/revert', 'POST'); else if(td && !e.target.closest('input')) dfEdit(td); });
   const nl = document.getElementById('panel-neloot');
   nl.addEventListener('input', e => { if(e.target.id === 'nlSearch'){ nlUi.search = e.target.value; renderLoot(); } });
   nl.addEventListener('click', e => { const td = e.target.closest('td.editable-cell'); if(td && !e.target.closest('input,select')){ const id = td.closest('[data-ne-row]').dataset.neRow; neEdit(td, id, neField(id, 'LootRule')); } });

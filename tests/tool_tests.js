@@ -1577,6 +1577,21 @@ test('T68 Difficoltà: parametri validi, stessi moltiplicatori di Pawns, valori 
   assert.equal(dfShow(by('Player', 'StressDriveSpeedMultiplier'), 'easy'), '×2,5');
   assert.deepEqual(P.filter(dfOdd).map(p => p.key), ['BoostCostMultiplier', 'HeatGeneratedMultiplier']);
   assert.deepEqual(P.filter(p => p.status === 'no').map(p => p.group), ['Enemies', 'Enemies', 'Turrets', 'Turrets', 'Turrets']);
+  // modifica, limiti, cronologia, ripristino
+  const id = 'Player.IncomingDamageShieldMultiplier', put = (fields, x = id) => api('PUT', '/api/game-difficulty/' + x, { fields }, AUTH), one = q => q.json.parameters.find(p => p.id === id);
+  assert.deepEqual([one(r).unreal, one(r).type, one(r).min, one(r).max], [{ easy: id + '.Easy', hard: id + '.Hard' }, 'float', 0, 10]);
+  for (const bad of [{ hard: 11 }, { hard: -1 }, { hard: '4' }, { hard: null }, { normal: 2 }, {}]) assert.equal((await put(bad)).status, 400, JSON.stringify(bad));
+  assert.equal((await put({ hard: 1.1 }, 'Turrets.WeaponDeviationAmplitudeOverride')).status, 400);
+  assert.equal((await put({ hard: 1 }, 'Player.Boh')).status, 404);
+  let e = await put({ hard: 3.5 }); assert.deepEqual([one(e).easy, one(e).normal, one(e).hard, one(e).original.hard], [0.3, 1, 3.5, 4]);
+  assert.ok((await api('GET', '/api/history?q=IncomingDamageShield', null, AUTH)).json.items.some(x => x.area === 'DATABASE › difficoltà' && x.field === 'hard'));
+  e = await api('POST', '/api/game-difficulty/' + id + '/revert', null, AUTH); assert.equal(one(e).hard, 4);
+  await put({ easy: 0.2 }); e = await api('POST', '/api/game-difficulty/reset-all', null, AUTH); assert.equal(one(e).easy, 0.3);
+  // fonte aggiornata: resta la modifica fatta nell'app
+  const { DatabaseSync } = require('node:sqlite'), { migrateDifficulty } = require('../scripts/new_enemies.js'), db = new DatabaseSync(':memory:'), f = path.join(tmp, 'df.json'), src = JSON.parse(JSON.stringify(require('../data/difficulty.json')));
+  migrateDifficulty(db); db.prepare('UPDATE game_difficulty SET current_json = ? WHERE id = ?').run(JSON.stringify({ id, easy: 0.3, hard: 5 }), id);
+  Object.assign(src.parameters.find(p => p.group + '.' + p.key === id), { easy: 0.4, hard: 4.5 }); fs.writeFileSync(f, JSON.stringify(src)); migrateDifficulty(db, f);
+  const g = JSON.parse(db.prepare('SELECT current_json AS j FROM game_difficulty WHERE id = ?').get(id).j); assert.deepEqual([g.easy, g.hard], [0.4, 5]); db.close();
 });
 
 test('T65 pawn e Unreal: confronto a tre, invio, lettura, permesso limitato a questi script', async () => {

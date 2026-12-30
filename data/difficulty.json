@@ -2,7 +2,7 @@
  "asset": "/Game/2_LOGIC/Difficulty/DA_DifficultyConfig",
  "class": "CPP_DA_DifficultyConfig",
  "console": "HG_Difficulty (0 Easy, 1 Normal, 2 Hard)",
- "note": "normal null = resta il valore proprio del nemico o della torretta; Normale non ha campi nel gioco",
+ "note": "Normale non ha campi in Unreal: resta la base (1 per i moltiplicatori, il valore proprio per gli override, qui null). Limiti scelti per l'app: il C++ non ne ha.",
  "parameters": [
   {
    "group": "Enemies",
@@ -19,7 +19,14 @@
     "HsEnemyBase.cpp InitialiseLife"
    ],
    "status": "yes",
-   "harderWhen": "up"
+   "harderWhen": "up",
+   "unreal": {
+    "easy": "Enemies.IntegrityMultiplier.Easy",
+    "hard": "Enemies.IntegrityMultiplier.Hard"
+   },
+   "type": "float",
+   "min": 0,
+   "max": 10
   },
   {
    "group": "Enemies",
@@ -36,7 +43,14 @@
     "HsEnemyBase.cpp InitialiseLife"
    ],
    "status": "yes",
-   "harderWhen": "up"
+   "harderWhen": "up",
+   "unreal": {
+    "easy": "Enemies.ShieldMultiplier.Easy",
+    "hard": "Enemies.ShieldMultiplier.Hard"
+   },
+   "type": "float",
+   "min": 0,
+   "max": 10
   },
   {
    "group": "Enemies",
@@ -52,7 +66,14 @@
     "/Game/2_LOGIC/NPCParameters/BPC_NPC_ShipInitializer"
    ],
    "status": "partial",
-   "harderWhen": "up"
+   "harderWhen": "up",
+   "unreal": {
+    "easy": "Enemies.DamageMultiplier.Easy",
+    "hard": "Enemies.DamageMultiplier.Hard"
+   },
+   "type": "float",
+   "min": 0,
+   "max": 10
   },
   {
    "group": "Enemies",
@@ -68,7 +89,14 @@
     "/Game/2_LOGIC/NPCParameters/BPC_NPC_ShipInitializer"
    ],
    "status": "partial",
-   "harderWhen": "up"
+   "harderWhen": "up",
+   "unreal": {
+    "easy": "Enemies.WeaponDeviationAmplitudeOverride.Easy",
+    "hard": "Enemies.WeaponDeviationAmplitudeOverride.Hard"
+   },
+   "type": "float",
+   "min": 0,
+   "max": 1
   },
   {
    "group": "Enemies",
@@ -82,7 +110,14 @@
    "effect": "Attesa tra un'abilità e l'altra delle creature.",
    "usedBy": [],
    "status": "no",
-   "harderWhen": "down"
+   "harderWhen": "down",
+   "unreal": {
+    "easy": "Enemies.AbilityCooldownMultiplier.Easy",
+    "hard": "Enemies.AbilityCooldownMultiplier.Hard"
+   },
+   "type": "float",
+   "min": 0,
+   "max": 10
   },
   {
    "group": "Enemies",
@@ -96,7 +131,14 @@
    "effect": "Probabilità che una creatura usi un'abilità.",
    "usedBy": [],
    "status": "no",
-   "harderWhen": "up"
+   "harderWhen": "up",
+   "unreal": {
+    "easy": "Enemies.AbilityActivationChanceMultiplier.Easy",
+    "hard": "Enemies.AbilityActivationChanceMultiplier.Hard"
+   },
+   "type": "float",
+   "min": 0,
+   "max": 10
   },
   {
    "group": "Turrets",
@@ -110,7 +152,14 @@
    "effect": "Scafo delle torrette.",
    "usedBy": [],
    "status": "no",
-   "harderWhen": "up"
+   "harderWhen": "up",
+   "unreal": {
+    "easy": "Turrets.IntegrityMultiplier.Easy",
+    "hard": "Turrets.IntegrityMultiplier.Hard"
+   },
+   "type": "float",
+   "min": 0,
+   "max": 10
   },
   {
    "group": "Turrets",
@@ -124,7 +173,14 @@
    "effect": "Prenderebbe il posto della precisione della torretta.",
    "usedBy": [],
    "status": "no",
-   "harderWhen": "up"
+   "harderWhen": "up",
+   "unreal": {
+    "easy": "Turrets.WeaponDeviationAmplitudeOverride.Easy",
+    "hard": "Turrets.WeaponDeviationAmplitudeOverride.Hard"
+   },
+   "type": "float",
+   "min": 0,
+   "max": 1
   },
   {
    "group": "Turrets",
@@ -138,7 +194,14 @@
    "effect": "Danno delle torrette.",
    "usedBy": [],
    "status": "no",
-   "harderWhen": "up"
+   "harderWhen": "up",
+   "unreal": {
+    "easy": "Turrets.DamageMultiplier.Easy",
+    "hard": "Turrets.DamageMultiplier.Hard"
+   },
+   "type": "float",
+   "min": 0,
+   "max": 10
   },
   {
    "group": "Player",
@@ -154,7 +217,14 @@
     "/Game/2_LOGIC/Ship/BP/Modularity/Items/SML_SI_BoosterCharge"
    ],
    "status": "yes",
-   "harderWhen": "up"
+   "harderWhen": "up",
+   "unreal": {
+    "easy": "Player.BoostCostMultiplier.Easy",
+    "hard": "Player.BoostCostMultiplier.Hard"
+   },
+   "type": "float",
+   "min": 0,
+   "max": 10
   },
   {
    "group": "Player",
@@ -170,7 +240,14 @@
     "/Game/2_LOGIC/Ship/BP/Modularity/Items/SML_SI_Heatsink"
    ],
    "status": "yes",
-   "harderWhen": "up"
+   "harderWhen": "up",
+   "unreal": {
+    "easy": "Player.HeatGeneratedMultiplier.Easy",
+    "hard": "Player.HeatGeneratedMultiplier.Hard"
+   },
+   "type": "float",
+   "min": 0,
+   "max": 10
   },
   {
    "group": "Player",
@@ -186,7 +263,14 @@
     "/Game/2_LOGIC/Ship/BP/BP_6DofSpaceship"
    ],
    "status": "yes",
-   "harderWhen": "up"
+   "harderWhen": "up",
+   "unreal": {
+    "easy": "Player.IncomingDamageIntegrityMultiplier.Easy",
+    "hard": "Player.IncomingDamageIntegrityMultiplier.Hard"
+   },
+   "type": "float",
+   "min": 0,
+   "max": 10
   },
   {
    "group": "Player",
@@ -202,7 +286,14 @@
     "/Game/2_LOGIC/Ship/BP/BP_6DofSpaceship"
    ],
    "status": "yes",
-   "harderWhen": "up"
+   "harderWhen": "up",
+   "unreal": {
+    "easy": "Player.IncomingDamageShieldMultiplier.Easy",
+    "hard": "Player.IncomingDamageShieldMultiplier.Hard"
+   },
+   "type": "float",
+   "min": 0,
+   "max": 10
   },
   {
    "group": "Player",
@@ -218,7 +309,14 @@
     "/Game/2_LOGIC/Ship/BP/BP_6DofSpaceship"
    ],
    "status": "partial",
-   "harderWhen": "down"
+   "harderWhen": "down",
+   "unreal": {
+    "easy": "Player.StressDriveSpeedMultiplier.Easy",
+    "hard": "Player.StressDriveSpeedMultiplier.Hard"
+   },
+   "type": "float",
+   "min": 0,
+   "max": 10
   },
   {
    "group": "Player",
@@ -234,7 +332,14 @@
     "/Game/2_LOGIC/SoulSystem/BPC_SoulStatus"
    ],
    "status": "yes",
-   "harderWhen": "up"
+   "harderWhen": "up",
+   "unreal": {
+    "easy": "Player.StabilityDamageMultiplier.Easy",
+    "hard": "Player.StabilityDamageMultiplier.Hard"
+   },
+   "type": "float",
+   "min": 0,
+   "max": 10
   },
   {
    "group": "Player",
@@ -250,7 +355,14 @@
     "/Game/2_LOGIC/Ship/BP/Modularity/Modules/Weapon/SML_SM_Weapon"
    ],
    "status": "yes",
-   "harderWhen": "down"
+   "harderWhen": "down",
+   "unreal": {
+    "easy": "Player.RocketDamageMultiplier.Easy",
+    "hard": "Player.RocketDamageMultiplier.Hard"
+   },
+   "type": "float",
+   "min": 0,
+   "max": 10
   },
   {
    "group": "Economy",
@@ -267,7 +379,14 @@
     "BFL_FactionWarRewards.cpp"
    ],
    "status": "yes",
-   "harderWhen": "down"
+   "harderWhen": "down",
+   "unreal": {
+    "easy": "Economy.QuestRewardsMultiplier.Easy",
+    "hard": "Economy.QuestRewardsMultiplier.Hard"
+   },
+   "type": "float",
+   "min": 0,
+   "max": 10
   },
   {
    "group": "Economy",
@@ -283,7 +402,14 @@
     "/Game/2_LOGIC/UI/StationRoom/Maintenance/BPW_SR_Maintenance_V2"
    ],
    "status": "yes",
-   "harderWhen": "up"
+   "harderWhen": "up",
+   "unreal": {
+    "easy": "Economy.RepairingCostMultiplier.Easy",
+    "hard": "Economy.RepairingCostMultiplier.Hard"
+   },
+   "type": "float",
+   "min": 0,
+   "max": 10
   },
   {
    "group": "Economy",
@@ -299,7 +425,14 @@
     "/Game/2_LOGIC/UI/StationRoom/Maintenance/BPW_SR_Maintenance_V2"
    ],
    "status": "yes",
-   "harderWhen": "up"
+   "harderWhen": "up",
+   "unreal": {
+    "easy": "Economy.RefuelingCostMultiplier.Easy",
+    "hard": "Economy.RefuelingCostMultiplier.Hard"
+   },
+   "type": "float",
+   "min": 0,
+   "max": 10
   }
  ],
  "source": "2026-12-30, dai file; non provato in gioco"
