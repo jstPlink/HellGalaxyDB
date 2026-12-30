@@ -18,7 +18,9 @@ const num = v => typeof v === 'number' && Number.isFinite(v) && v >= 0;
 const cond = v => v === null || (typeof v === 'string' && v.length <= 1000);
 const QUEST_FIELDS = { title: text, motto: text, description: text, giver: text, label: v => ['MANDATORY', 'SECONDARY'].includes(v), level: num, credits: num, area: cond,
   preRequisite: cond, lockConditions: cond, repeatable: bool, autoAccept: bool, autoTrack: bool, variantDecided: bool };
-const STEP_FIELDS = { title: text, description: text };
+const int = (v, min, max) => Number.isInteger(v) && v >= min && v <= max;
+const enemyList = v => Array.isArray(v) && v.length <= 50 && v.every(e => e && typeof e.id === 'string' && int(e.qty, 1, 999) && int(e.tier, 0, 10) && Object.keys(e).length === 3);
+const STEP_FIELDS = { title: text, description: text, enemies: enemyList };   // enemies: [{ id, qty, tier }], in Unreal stanno nelle mappe
 
 function migrate(db, jsonPath = JSON_PATH) {
   for (const t of Object.values(KINDS)) db.exec(`CREATE TABLE IF NOT EXISTS ${t} (id TEXT PRIMARY KEY, current_json TEXT NOT NULL, original_json TEXT NOT NULL, updated_at TEXT NOT NULL)`);
@@ -60,7 +62,8 @@ function create({ db, sendJson, readJsonBody }) {
     for (const [k, v] of Object.entries(fields)) {
       if (rules ? !(k in rules && rules[k](v)) : !(k !== 'id' && k in cur && typeof v === 'number' && Number.isFinite(v))) return `campo non valido: ${k}`;
     }
-    return Object.keys(fields).length ? '' : 'nessun campo da modificare';
+    const lost = (fields.enemies || []).find(e => !db.prepare('SELECT 1 FROM enemies WHERE id = ?').get(e.id));
+    return lost ? 'nemico sconosciuto: ' + lost.id : Object.keys(fields).length ? '' : 'nessun campo da modificare';
   }
 
   // true se la richiesta è stata gestita qui

@@ -145,7 +145,10 @@ function create({ db, sendJson, readJsonBody, bridge, save, setCell }) {
     }
     if (!ask.length) return { rows: 0, cells, ...report({}) };
     const o = await assets({ rows: ask }, false), col = g && Object.fromEntries(g.headers.map((h, i) => [h, i]));
+    // più righe dell'app possono finire sulla stessa identity di Unreal (es. tutti gli asteroidi): si confronta solo quella con il suo GUID
+    const low = v => s(v).trim().toLowerCase(), owner = new Map(area === 'identities' ? rows.filter(r => low(r.cur.GUID)).map(r => [low(r.cur.GUID), r.id]) : []), shared = [];
     for (const r of rows) {
+      const g0 = owner.size && o.rows[r.id] ? low(o.rows[r.id].guid) : ''; if (g0 && g0 !== low(r.cur.GUID) && owner.has(g0)) { shared.push(r.id); continue; }
       for (const x of fields(r)) {
         const asset = x.asset + r.id, ue = o.rows[asset]; if (!ue || ue[x.prop] === undefined) continue;
         cells.push({ id: r.id, x, cur: x.get ? x.get(r.cur) : r.cur[x.key], orig: x.get ? x.get(r.orig) : r.orig[x.key], row: r.cur, ue: ue[x.prop], asset, root: A.root, folder: folder(r), find: A.find && A.find(r.cur),
@@ -154,11 +157,11 @@ function create({ db, sendJson, readJsonBody, bridge, save, setCell }) {
       if (area === 'steps' && o.rows[r.id] && o.rows[r.id].tasks) cells.push(...taskCells(r, o.rows[r.id].tasks));
     }
     const rep = report(o); if (A.optional) rep.missing = [];
-    return { rows: rows.length, cells, ...rep, names: o.names };
+    return { rows: rows.length, cells, ...rep, names: o.names, shared };
   }
   // Obiettivi di un passo: nome (il titolo mostrato nell'app è il testo del primo) ed eventi. Gli eventi si possono solo prendere.
   function taskCells(r, ue) {
-    const out = [], first = ue.find(t => t.text !== undefined), norm = l => l.map(t => t.events.map(e => e.ev + (e.arg ? '(' + s(e.arg).replace(/\s/g, '') + ')' : '')).join(' + ') + (squash(t.text) ? ': ' + squash(t.text) : ''));
+    const out = [], first = ue.find(t => t.text !== undefined), norm = l => l.map(t => t.events.map(e => e.ev.replace(/,$/, '') + (e.arg ? '(' + s(e.arg).replace(/\s/g, '') + ')' : '')).join(' + ') + (squash(t.text) ? ': ' + squash(t.text) : ''));
     const mine = q => norm((q.tasks || []).map(t => ({ events: t.events || [], text: T.text.toU(t.text) || '' })));
     const theirs = ue.map(t => ({ events: clean(t.events).map((ev, i, l) => ({ ev, arg: i === l.length - 1 ? argOf(t) : '' })), text: T.text.neutral(t.text) || t.text === '//' ? '' : t.text }));
     if (first) out.push({ id: r.id, x: f('title', '', 'task_text', 'text', { label: 'Titolo (primo obiettivo)' }), cur: r.cur.title, orig: r.orig.title, row: r.cur, ue: first.text, asset: first.id, root: 'task',
@@ -251,7 +254,7 @@ function create({ db, sendJson, readJsonBody, bridge, save, setCell }) {
   const same = (x, a, b) => (a === null || b === null ? a === b : (x.same || T[x.type].same || equal)(a, b));
   const sees = (x, v) => (x.type === 'enum' && x.options && !x.name && typeof v === 'string' ? x.options.find(o => up(o) === up(v)) || v : Array.isArray(v) && x.type === 'list' ? clean(v) : v);
   function compare(area, r) {
-    const out = { area, title: AREAS[area].title, note: AREAS[area].note || '', rows: r.rows, compared: 0, diffs: [], invalid: [], absent: r.absent, extra: r.extra, duplicates: r.duplicates, missing: r.missing, unsaved: r.unsaved, empty: r.empty || [], other: r.other || [] };
+    const out = { area, title: AREAS[area].title, note: AREAS[area].note || '', rows: r.rows, compared: 0, diffs: [], invalid: [], absent: r.absent, extra: r.extra, duplicates: r.duplicates, missing: r.missing, unsaved: r.unsaved, empty: r.empty || [], other: r.other || [], shared: r.shared || [] };
     const stored = new Map(db.prepare('SELECT * FROM enemy_unreal_base WHERE kind = ?').all(area).map(b => [b.id + '|' + b.key, JSON.parse(b.value)]));
     for (const c of r.cells) {
       const { id, x, ue } = c, app = toUnreal(x, c.cur), k = id + '|' + x.key, neutral = T[x.type].neutral; out.compared++;
@@ -259,6 +262,7 @@ function create({ db, sendJson, readJsonBody, bridge, save, setCell }) {
       if ((ue && typeof ue === 'object' && !Array.isArray(ue)) || (x.skip && x.skip(ue)) || (x.also && x.also(ue, c.row))) continue;
       if (app && app.bad !== undefined) { out.invalid.push(`${id}, ${x.label || x.key}: "${app.bad}"`); continue; }
       const none = app === undefined;
+      if (none && x.type === 'text' && s(c.cur).includes('[C]')) continue; // segnaposto messo apposta: si tiene
       if (none ? x.quiet || neutral(ue, x) : same(x, app, ue)) { if (!none && stored.has(k) && !same(x, stored.get(k), app)) setBase(area, id, x.key, app); continue; }
       const orig = toUnreal(x, c.orig), base = stored.has(k) ? stored.get(k) : orig === undefined || orig.bad !== undefined ? null : orig, a = none ? null : app, u = neutral(ue, x) && base === null ? null : ue;
       const side = same(x, u, base) ? 'app' : same(x, a, base) ? 'unreal' : 'both', put = toCell(x, ue);

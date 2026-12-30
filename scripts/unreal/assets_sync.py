@@ -84,7 +84,9 @@ def read(asset, k):
         for e in asset.get_editor_property('extensions'):
             if e and e.get_class().get_name() == 'BPO_SmlE_AddItem_C':
                 for r in e.get_editor_property('AddSmlRequests'):
-                    out.append(re.sub(r'^SML_SI_|_C$', '', str(r.get_editor_property('SMLClass')).split('.')[-1].strip("'\"")))
+                    c = r.get_editor_property('SMLClass')
+                    if c:
+                        out.append(re.sub(r'^SML_SI_|_C$', '', c.get_name()))
         return out
     return plain(asset.get_editor_property(k))
 
@@ -195,9 +197,12 @@ def run(payload_b64, apply=False):
         here = {}
         for a in assets_of(root):
             here.setdefault(str(a.asset_name), []).append(a)
+        lower = {}   # i nomi in Unreal non distinguono le maiuscole: il foglio dei testi scrive "sy01q10", l'asset e' "SY01Q10"
+        for n in here:
+            lower.setdefault(n.lower(), []).extend(here[n])
         for r in mine:
             if 'find' not in r:
-                found[r['id']] = here.get(str(r['asset']), [])
+                found[r['id']] = here.get(str(r['asset'])) or lower.get(str(r['asset']).lower(), [])
         used = set(str(a.asset_name) for r in mine for a in found.get(r['id'], []))
         rest = sorted(n for n in here if n not in used)
         if rest:

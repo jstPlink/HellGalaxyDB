@@ -1259,6 +1259,10 @@ test('T52 quest, passi e archetipi: importazione, modifica, campi non validi, ri
   assert.ok((await api('GET', '/api/history?q=SY01Q12', null, AUTH)).json.items.some(i => i.field === 'title' && i.new === 'Prova quest'));
   assert.deepEqual((await api('POST', url + '/revert', null, AUTH)).json.current, q);
   assert.equal((await api('PUT', '/api/quest-steps/' + src.steps[0].id, { fields: { title: 'Prova passo' } }, AUTH)).status, 200);
+  const foe = (await api('GET', '/api/enemies', null, AUTH)).json.items[0].id, foes = [{ id: foe, qty: 6, tier: 1 }], stepUrl = '/api/quest-steps/' + src.steps[0].id;
+  assert.deepEqual((await api('PUT', stepUrl, { fields: { enemies: foes } }, AUTH)).json.current.enemies, foes);
+  for (const e of [[{ id: 'EN-Nessuno', qty: 1, tier: 0 }], [{ id: foe, qty: 0, tier: 0 }], [{ id: foe, qty: 1 }], 'x']) assert.equal((await api('PUT', stepUrl, { fields: { enemies: e } }, AUTH)).status, 400);
+  assert.equal((await api('PUT', stepUrl, { fields: { enemies: src.steps[0].enemies } }, AUTH)).status, 200);
   assert.equal((await api('PUT', '/api/archetypes/' + src.archetypes[0].id, { fields: { MaxSpeed: 1 } }, AUTH)).json.current.MaxSpeed, 1);
   assert.equal((await api('PUT', '/api/archetypes/' + src.archetypes[0].id, { fields: { MaxSpeed: 'x' } }, AUTH)).status, 400);
   assert.deepEqual((await api('POST', '/api/quest-enemy/reset-all', null, AUTH)).json.archetypes.items, src.archetypes);
@@ -1836,6 +1840,10 @@ test('T71 Quest, passi, identities, corpi, stazioni, DA_SUI, eventi e testi con 
   const min = d => d.map(({ kind, id, key, was }) => ({ kind, id, key, was }));
   try {
     for (const a of ['quests', 'steps', 'bodies', 'identities', 'idwidgets', 'idreach', 'idcarto', 'stations', 'sui', 'events']) { const d = await prev(a); assert.deepEqual([a, d.diffs.slice(0, 3), d.invalid.slice(0, 3), d.absent.slice(0, 3)], [a, [], [], []]); assert.ok(d.compared, a); }
+    // falsi trovati con l'Editor vero (30/12): virgola in fondo all'evento, righe che usano la stessa identity
+    const comma = J('quest_steps').find(([, r]) => (r.tasks[0] || { events: [] }).events.some(e => /,$/.test(e.ev)))[0]; for (const x of ue['step:' + comma].tasks) x.events = x.events.map(e => e.replace(/,$/, '')); assert.deepEqual((await prev('steps')).diffs, []);
+    const [own, twin] = J('identities').filter(([, r]) => r.EventID === 'LOOT-Asteroid' && r.GUID).map(([id]) => id), guid0 = ue['identity:' + twin].guid; ue['identity:' + twin].guid = ue['identity:' + own].guid; ue['identity:' + twin].faction = 'FACTION_IRON';
+    const sh = await prev('identities'); assert.deepEqual([sh.diffs, sh.parts[0].shared], [[], [twin]]); ue['identity:' + twin].guid = guid0; ue['identity:' + twin].faction = ue['identity:' + own].faction;
     // presi da Unreal
     const I = J('identities').find(([, r]) => r.Faction === 'GOLD')[0];
     ue['quest:SY01Q10'].rewards = ['CR_7000', 'BLPU_SBDY06-Blade']; ue['quest:SY01Q10'].title = 'Nuovo'; ue['step:SY00Q01_A'].on_complete_actions = ['MSOE_X\r', ' ']; ue['step:SY00Q01_A'].tasks[0].events = ['EV_NEW']; ue['identity:' + I].faction = 'FACTION_AGGRESSIVECREATURE';
@@ -1854,5 +1862,8 @@ test('T71 Quest, passi, identities, corpi, stazioni, DA_SUI, eventi e testi con 
     ue['step:SY00Q01_A'].tasks[0].events = ['EV_ALTRO']; const t = (await prev('steps')).diffs; assert.deepEqual([t.length, t[0].canSend], [1, false]); assert.equal((await apply({ send: min(t) })).skipped.length, 1);
     const L = await prev('loc'); assert.ok(L.compared > 1000, L.compared + ' ' + L.absent.length + JSON.stringify(L.absent.slice(0, 3))); assert.ok(L.diffs.some(x => x.id === 'quest|SY00Q01_A_0' && x.unreal === 'Avanti'), JSON.stringify(L.diffs.slice(0, 3)));
     await apply({ take: min(L.diffs.filter(x => x.id === 'quest|SY00Q01_A_0')) }); assert.equal(grid('quest').find(c => c[0] === 'SY00Q01_A_0')[2], 'Avanti');
+    // il segnaposto [C] si tiene
+    const ph = ro.prepare("SELECT row_no, cells_json FROM grid_rows WHERE tab = 'quest'").all().find(r => JSON.parse(r.cells_json)[0] === 'SY00Q01_A_0'), pc = JSON.parse(ph.cells_json); pc[2] = '[C]';
+    ro.prepare("UPDATE grid_rows SET cells_json = ? WHERE tab = 'quest' AND row_no = ?").run(JSON.stringify(pc), ph.row_no); assert.ok(!(await prev('loc')).diffs.some(x => x.id === 'quest|SY00Q01_A_0'));
   } finally { mcpSync = null; ro.close(); await stopServer(); await startServer(); }
 });

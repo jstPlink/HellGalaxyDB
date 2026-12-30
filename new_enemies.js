@@ -506,7 +506,7 @@ function ueBody(){
     + ids('Solo nell\'app, senza Data Asset in Unreal', d.absent, '. Vanno creati in Unreal.')
     + ids('Solo in Unreal, non ancora nell\'app', d.extra, '.')
     + ids('Scritti male nell\'app, non confrontati', d.invalid || [], '.') + ids('Nomi doppi in Unreal', d.duplicates || [], '. Se non è chiaro quale sia quello giusto, non lo confronto.')
-    + ids('Senza item interni in Unreal, non confrontati', d.empty || [], '.') + ids('Testi senza un posto riconosciuto in Unreal', d.other || [], '.')
+    + ids('Senza item interni in Unreal, non confrontati', d.empty || [], '.') + ids('Testi senza un posto riconosciuto in Unreal', d.other || [], '.') + ids('Usano la stessa identity di un\'altra riga, non confrontate', d.shared || [], '.')
     + (d.missing.length ? note('Campi non trovati in Unreal: ' + escapeHtml(d.missing.join(', ')) + '.') : '')
     + (d.unsaved.length && !u.done ? note('Modifiche non salvate nell\'Editor: ' + escapeHtml(d.unsaved.join(', ')) + '.') : '');
 }

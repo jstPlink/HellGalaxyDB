@@ -14,8 +14,11 @@ Ultimo aggiornamento: 2026-12-30, **versione 0.2.31** (tutti i dati del gioco co
 - **Regole**: come per i pawn. Scrittura in memoria, mai salvata; rifiutata durante un Play o se il valore in Unreal è cambiato dopo il confronto. Non crea e non elimina asset o righe: li elenca. I testi conservano namespace e chiave, altrimenti si staccano le traduzioni.
 - **DA_SUI** decide solo le carte mostrate all'apertura di una stazione; lo sblocco e la vendita stanno nelle Regole delle stazioni. Se cambiano gli eventi di sblocco si aggiorna anche `DA_SpaceStationResetData`.
 - **Solo da Unreal verso l'app**: item interni dei corpi nave, obiettivi dei passi (tranne il testo del primo), EventID e GUID delle identities.
-- **Non sono differenze**: cella vuota nell'app con valore neutro in Unreal; segnaposto `[C]`; icona che in Unreal è un materiale; Quality 10 (modulo non usato); celle vuote delle identities (gli importatori lasciano il valore che c'era).
-- **Abbinamento delle identities**: nome dell'asset se l'EventID coincide, poi GUID, poi EventID, solo se unici.
+- **Non sono differenze**: cella vuota nell'app con valore neutro in Unreal; segnaposto `[C]`; icona che in Unreal è un materiale; Quality 10 (modulo non usato); celle vuote delle identities (gli importatori lasciano il valore che c'era); virgola in fondo a un evento di un obiettivo.
+- **Abbinamento delle identities**: nome dell'asset se l'EventID coincide, poi GUID, poi EventID, solo se unici. Se più righe dell'app finiscono sullo stesso asset (298 asteroidi su `LOOT-Asteroid`, le stanze delle stazioni, i doppioni `#2`) si confronta solo quella con il suo GUID; le altre sono elencate in `shared`.
+- **Maiuscole**: gli asset si cercano anche senza distinguere le maiuscole, perché il foglio dei testi scrive `sy01q10` e l'asset è `SY01Q10`.
+- **Provato con l'Editor vero il 2026-12-30** (sola lettura, copia dei dati delle 16:14): tutte le sezioni rispondono, 280 differenze. Prova dell'allineamento app ← Unreal sulla copia: 278 valori presi, restano i 2 testi vuoti in Unreal (`SY01Q22_G` evento di fallimento, descrizione di `SY01Q22`).
+- **Nemici dei passi**: `PUT /api/quest-steps/:id {fields: {enemies: [{id, qty, tier}]}}` (l'ID deve esistere in Enemies). Solo nell'app: in Unreal stanno nelle mappe.
 - **Non collegati**: nemici vecchi (scelta di Plinio, 2026-12-30), nemici dei passi (stanno nelle mappe), giver (assegnati nei Blueprint), attacchi delle navi (stanno nelle mesh).
 - **Attenzione**: gli script di Unreal che importano dal foglio Google sovrascrivono ciò che si invia dall'app.
 - **Difficoltà**: tolti gli avvisi "più facile che a Normale"; boost e calore più comodi a Difficile sono voluti (Plinio, 2026-12-30). "In parte" e "No" sono note neutre.
