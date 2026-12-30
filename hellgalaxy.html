@@ -665,7 +665,6 @@
   <section class="panel" id="panel-enemycalc" hidden></section>
   <section class="panel" id="panel-newenemies" hidden></section>
   <section class="panel" id="panel-neweapons" hidden></section>
-  <section class="panel" id="panel-newpawns" hidden></section>
   <section class="panel" id="panel-nestyles" hidden></section>
   <section class="panel" id="panel-projdamage" hidden></section>
   <section class="panel" id="panel-stations" hidden>
@@ -1212,8 +1211,7 @@ const GROUPS = [
     {id:'d_stations', label:'Stations', pages:[{id:'dbstations',label:'Stations'}]},
     {id:'d_quest', label:'Quest', pages:[{id:'quest',label:'Elenco'},{id:'questgraph',label:'Grafo'},{id:'queststeps',label:'Passi'},{id:'questcheck',label:'Da controllare'}]},
     {id:'d_enemies', label:'Enemies', temp:true, pages:[{id:'enemies',label:'Nemici'},{id:'enemyarch',label:'Archetipi'},{id:'enemyweapons',label:'Armi'},{id:'enemycalc',label:'Calcolatore'}]},
-    {id:'d_newenemies', label:'New Enemies', temp:true, pages:[{id:'newenemies',label:'New Enemies'},{id:'neweapons',label:'Weapons'},{id:'newpawns',label:'Pawns'},{id:'nestyles',label:'Combat Styles'}]},
-    {id:'d_projdamage', label:'Danno proiettili', pages:[{id:'projdamage',label:'Danno proiettili'}]},
+    {id:'d_newenemies', label:'New Enemies', temp:true, pages:[{id:'newenemies',label:'Pawns'},{id:'neweapons',label:'Weapons'},{id:'nestyles',label:'Combat Styles'},{id:'projdamage',label:'Danno proiettili'}]},
     {id:'d_outpost', label:'Outpost Conquest', pages:[{id:'outpost',label:'Catene di eventi'},{id:'outpostroles',label:'Ruoli delle identities'}]},
     {id:'d_identities', label:'Identities', temp:true, pages:[{id:'identities',label:'Identities'}]},
     {id:'d_events', label:'Events', gap:true, pages:[{id:'dbevents',label:'Tipi di evento'},{id:'dbevents_used',label:'Eventi delle quest'},{id:'dbevents_actions',label:'Azioni dei passi'}]},
@@ -1227,7 +1225,7 @@ const GROUPS = [
     {id:'s_identities', label:'IDENTITIES', pages:[{id:'ids_base',label:'IdentitiesBase'},{id:'ids_zone',label:'IdentitiesZone'},{id:'ids_npc',label:'IdentitiesNPC'},{id:'ids_widgets',label:'IdentityWidgets'},{id:'ids_reach',label:'ReachPointBehaviour'},{id:'ids_carto',label:'CartographyRule'}]},
   ]},
 ];
-const PANEL_IDS = ['dbmodules','outpost','outpostroles','dbevents','dbevents_used','dbevents_actions','questgraph','queststeps','questcheck','enemyarch','enemyweapons','enemycalc','newenemies','neweapons','newpawns','nestyles','projdamage','dbstations','dbloc_stations','dbloc_modules','quest','stations','enemies','identities','entitysheet','modsheet','cargosheet','itemssheet','loc_identities','loc_entities','loc_quest','loc_eventsaudio','evt_mainevents','evt_eventtexts','stn_locks','stn_rules','ids_base','ids_zone','ids_npc','ids_widgets','ids_reach','ids_carto','settings'];
+const PANEL_IDS = ['dbmodules','outpost','outpostroles','dbevents','dbevents_used','dbevents_actions','questgraph','queststeps','questcheck','enemyarch','enemyweapons','enemycalc','newenemies','neweapons','nestyles','projdamage','dbstations','dbloc_stations','dbloc_modules','quest','stations','enemies','identities','entitysheet','modsheet','cargosheet','itemssheet','loc_identities','loc_entities','loc_quest','loc_eventsaudio','evt_mainevents','evt_eventtexts','stn_locks','stn_rules','ids_base','ids_zone','ids_npc','ids_widgets','ids_reach','ids_carto','settings'];
 const lastPage = {};
 GROUPS.forEach(g => { if(g.children) g.pages = g.children.flatMap(c => c.pages); });
 function childOf(g, pageId){ return g && g.children && g.children.find(c => c.pages.some(p => p.id === pageId)); }
@@ -2125,7 +2123,7 @@ async function revertDrawer(){
 
 async function resetAllGlobal(){
   if(totalDirtyCount() === 0) return;
-  if(!confirm("Ripristinare tutte le modifiche in tutte le categorie (incluse Quest, Enemies, New Enemies, Combat Styles, Identities e le catene di Outpost Conquest)? L'operazione non può essere annullata.")) return;
+  if(!confirm("Ripristinare tutte le modifiche in tutte le categorie (incluse Quest, Enemies, Pawns, Combat Styles, Identities e le catene di Outpost Conquest)? L'operazione non può essere annullata.")) return;
   try{
     await apiResetAllModules();
     if(dirtyEnemyCount() > 0) await apiResetAllEnemies();

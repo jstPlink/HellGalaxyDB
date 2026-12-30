@@ -172,6 +172,11 @@ Sul PC dove lavori con l'Editor Unreal: nell'app clic su **"Agente: non connesso
 - **Controlli**: segnala valori fuori elenco, chiavi mancanti e righe orfane (sola lettura).
 - Gli indirizzi dei fogli Google sono già nell'app (`scripts/sheets_defaults.json`): "Scarica dal foglio" funziona anche sul NAS.
 
+## Novità v0.2.25 (2026-12-30)
+- **New Enemies › Pawns**: è la tabella modificabile di prima, con il nome giusto. La pagina Pawns in sola lettura non c'è più; misure, punti di sparo e contenuto del bottino si leggono passando il mouse su ID e Regola del bottino.
+- 18 pawn nuovi: 11 navi di The Core, 5 creature e 2 fantasmi (`GH_`). Raider, creature e fantasmi hanno ognuno la propria tabella; gli attacchi speciali delle creature sono una riga ciascuno, modificabili.
+- **Danno proiettili** è ora sotto New Enemies, accanto a Weapons e Combat Styles.
+
 ## Novità v0.2.24 (2026-12-30)
 - **New Enemies**: cinque pawn di Limbo (droni ed E-Was) e sette campi nuovi: sempre ostile al giocatore, tipo di razzo, suono del motore, volume, distanza di ascolto, VFX della scia, bottino. L'ID resta visibile scorrendo la tabella.
 - **Combat Styles** (sotto New Enemies): i numeri di Aggressivo, Mordi e fuggi e Da lontano, i valori comuni a tutti i pawn e lo stile di ognuno, tutti modificabili e spiegati.

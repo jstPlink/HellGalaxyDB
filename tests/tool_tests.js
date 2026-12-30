@@ -1329,7 +1329,7 @@ test('T54 Outpost Conquest: catene, ruoli, controlli, esportazione, ripristino',
 });
 
 test('T56 nuovi nemici: seme, formule dei grafici, limiti, copia, eliminazione, ripristino, nuova migrazione', async () => {
-  const B = '/api/new-enemies', U = B + '/RD_Iron_110', { neStats, neNextNumber, neHead } = require('../new_enemies.js'), { migrate, check, nameFaction, nameProblem } = require('../scripts/new_enemies.js');
+  const B = '/api/new-enemies', U = B + '/RD_Iron_110', { neStats, neNextNumber, neHead } = require('../new_enemies.js'), { migrate, check, nameFaction, nameProblem, fieldsOf } = require('../scripts/new_enemies.js');
   let r = await api('GET', B, null, AUTH);
   const e = r.json.items.find(x => x.id === 'RD_Iron_110');
   assert.equal(neNextNumber(['RD_Iron_010', 'RD_Iron_025', 'RD_Gold_090'], 'RD_Iron'), '030');
@@ -1338,15 +1338,33 @@ test('T56 nuovi nemici: seme, formule dei grafici, limiti, copia, eliminazione, 
   assert.deepEqual(['0', '1', '2'].map(c => neNextNumber(['RD_Iron_010', 'RD_Iron_110', 'RD_Iron_120'], 'RD_Iron', c)), ['020', '130', '210']);
   assert.equal(neNextNumber(['RD_Iron_090'], 'RD_Iron', '0'), '001', 'fascia piena: primo numero libero');
   assert.deepEqual(['RD_Iron_010', 'RD_Batiki_010', 'RD_Jammer', 'CR_Ghost_010', 'RD_constructor_010', 'RD_EmpireTutorial_010'].map(nameFaction), ['FACTION_IRON', 'FACTION_PIRATES', '', '', '', 'FACTION_EMPIRETRAINING']);
-  for (const n of ['RD_Iron_010', 'CR_Zanion_010', 'RD_Jammer', 'RD_Batiki_010', 'RD_MaaLaxmi_020']) assert.equal(nameProblem(n), '', n);
-  for (const n of ['RD_Pirates_010', 'RD_Pirates', 'RD_Iron', 'RD_iron_010', 'RD_Boh_010', 'RD_Iron_10', 'RD_Iron_000', 'RD_Iron_310', 'BP_RD_Iron_010', 'Prova']) assert.ok(nameProblem(n), n);
+  for (const n of ['RD_Iron_010', 'CR_Zanion_010', 'RD_Jammer', 'RD_Batiki_010', 'RD_MaaLaxmi_020', 'GH_Mask_010']) assert.equal(nameProblem(n), '', n);
+  for (const n of ['RD_Pirates_010', 'RD_Pirates', 'RD_Iron', 'RD_iron_010', 'RD_Boh_010', 'RD_Iron_10', 'RD_Iron_000', 'RD_Iron_310', 'BP_RD_Iron_010', 'GH_Mask', 'Prova']) assert.ok(nameProblem(n), n);
   assert.deepEqual(neStats(e), { ehp: 10500, dps: 1050, threatIndex: 3320 });
   assert.deepEqual([neStats(e, 0).ehp, neStats(e, 2).ehp, neStats(e, 2).dps], [4000, 26500, 1050], 'la difficoltà cambia solo vita e scudo');
   assert.equal(neStats({ ...e, RocketsPerLaunch: 3, RocketDamage: 1000 }).dps, 1350);
-  assert.equal(r.json.fields.length, 24);
-  assert.deepEqual(r.json.items.map(x => x.id + ' ' + x.Name).sort(), ['RD_Batiki_110 Gamma Batiki', 'RD_Batiki_120 Beta Batiki', 'RD_Batiki_130 Alpha Batiki', 'RD_EmpireTutorial_010 Drone', 'RD_Empire_010 Light E-Was', 'RD_Empire_020 Heavy E-Was', 'RD_GeneralEnemy_010 Drone', 'RD_GeneralEnemy_020 Raider Alterizzato', 'RD_GeneralEnemy_030 Drone', 'RD_Gold_010 Fleece', 'RD_Gold_020 Midas', 'RD_Gold_110 Kimya', 'RD_Iron_010 Xipe', 'RD_Iron_110 Ogun']);
+  // creature: attacco migliore fra quelli possibili alla stessa distanza; il raggio colpisce 5 volte al secondo; i fantasmi non hanno minaccia
+  const byId = id => r.json.items.find(x => x.id === id), dps = (id, n) => Math.round(neStats(byId(id), 1, n).dps);
+  assert.deepEqual([dps('CR_Murena_010'), dps('CR_Zanion_010', 2), dps('CR_Druimo_110', 4), neStats(byId('GH_Mask_010')).threatIndex], [1000, 571, 558, null]);
+  assert.deepEqual(['RD_A', 'CR_A', 'GH_A'].map(k => fieldsOf(k).length), [24, 27, 28]);
+  for (const k of ['RD_A', 'CR_A', 'GH_A']) assert.equal(new Set(fieldsOf(k).map(f => f.key)).size, fieldsOf(k).length, 'un campo una volta sola per tipo');
+  assert.deepEqual(r.json.items.map(x => x.id + ' ' + x.Name).sort(), ['CR_Druimo_110 Gunlaxy', 'CR_Locust_010 Locust', 'CR_Murena_010 Moray', 'CR_SuperZanion_010 Mutated Zanion', 'CR_Zanion_010 Zanion', 'GH_Mask_010 Alter Mask', 'GH_Spider_010 Alter Crawler', 'RD_Batiki_110 Gamma Batiki', 'RD_Batiki_120 Beta Batiki', 'RD_Batiki_130 Alpha Batiki', 'RD_EmpireTutorial_010 Drone', 'RD_Empire_010 Light E-Was', 'RD_Empire_020 Heavy E-Was', 'RD_Empire_030 Iron E-Was', 'RD_Empire_040 Gold E-Was', 'RD_Faceless Faceless', 'RD_GeneralEnemy_010 Drone', 'RD_GeneralEnemy_020 Raider Alterizzato', 'RD_GeneralEnemy_030 Drone', 'RD_GeneralEnemy_110 Alterized Wraith', 'RD_Gold_010 Fleece', 'RD_Gold_020 Midas', 'RD_Gold_110 Kimya', 'RD_Iron_010 Xipe', 'RD_Iron_110 Ogun', 'RD_Iron_120 Shara', 'RD_Jammer J??', 'RD_Oran Oran', 'RD_Reyton Reyton', 'RD_Semper Semper', 'RD_Tonath Tonath', 'RD_Ubique Ubique']);
   assert.ok(!/['">](BP|DA)_/.test(fs.readFileSync(path.join(ROOT, 'new_enemies.js'), 'utf8')), 'in pagina solo l\'ID');
-  assert.ok(r.json.items.every(x => check(x) === ''));
+  assert.ok(r.json.items.every(x => check(x, nameFaction(x.id) && x.Faction) === ''));
+  assert.deepEqual(r.json.items.filter(x => check(x)).map(x => x.id), ['RD_Empire_030', 'RD_Empire_040', 'RD_Iron_120'], 'fazione di Unreal diversa da quella del nome');
+  // campi e limiti di creature e fantasmi
+  const M = B + '/CR_Murena_010', at = byId('CR_Murena_010').SpecialAttacks, putM = fields => api('PUT', M, { fields }, AUTH);
+  for (const bad of [{ ShotsPerSecond: 1 }, { BodyType: 'SHIELD' }, { DashDamageFraction: 1.1 }, { Integrity: null }, { SpecialAttacks: 'x' }, { SpecialAttacks: [null] }, { SpecialAttacks: [{ ...at[0], Boh: 1 }] }, { SpecialAttacks: [{ ...at[0], Range: [9, 1] }] }, { SpecialAttacks: [{ ...at[0], Damage: null }] }, { SpecialAttacks: [{ ...at[0], Type: 'BOH' }] }]) assert.equal((await putM(bad)).status, 400, JSON.stringify(bad));
+  assert.equal((await putM({ MinDamage: 5, SpecialAttacks: [{ ...at[0], Damage: 7000 }, at[1]] })).json.items.find(x => x.id === 'CR_Murena_010').SpecialAttacks[0].Damage, 7000);
+  assert.ok((await api('GET', '/api/history?q=CR_Murena_010', null, AUTH)).json.items.some(h => h.field === 'SpecialAttacks'));
+  assert.equal((await putM({ MinDamage: null })).status, 200);
+  assert.deepEqual((await api('POST', M + '/revert', null, AUTH)).json.items.find(x => x.id === 'CR_Murena_010'), byId('CR_Murena_010'));
+  assert.equal((await api('PUT', B + '/GH_Mask_010', { fields: { SoulDamage: 150 } }, AUTH)).status, 200); await api('POST', B + '/GH_Mask_010/revert', null, AUTH);
+  assert.equal((await api('PUT', B + '/RD_Iron_120', { fields: { Shield: 1 } }, AUTH)).status, 200, 'la fazione diversa non blocca gli altri campi'); await api('POST', B + '/RD_Iron_120/revert', null, AUTH);
+  assert.equal((await api('PUT', B + '/RD_Iron_120', { fields: { Faction: 'FACTION_IRON' } }, AUTH)).status, 400);
+  const gh = (await api('POST', B, { id: 'GH_Prova_010', from: 'CR_Murena_010' }, AUTH)).json.items.find(x => x.id === 'GH_Prova_010');
+  assert.deepEqual([gh.Integrity, gh.SoulDamage, gh.AttackRange, 'SpecialAttacks' in gh], [2680, 0, 5000, false], 'fra tipi diversi si copiano solo i campi in comune');
+  await api('DELETE', B + '/GH_Prova_010', null, AUTH);
   const olds = new Set(require('../data/enemies.json').enemies.map(x => x.id));
   assert.ok(require('../data/new_enemies.json').enemies.every(x => !x.replaces || olds.has(x.replaces)), 'il vecchio nemico esiste');
   const put = fields => api('PUT', U, { fields }, AUTH);
@@ -1358,10 +1376,10 @@ test('T56 nuovi nemici: seme, formule dei grafici, limiti, copia, eliminazione, 
   assert.equal((await api('PUT', B + '/RD_Gold_050', { fields: { Faction: 'FACTION_IRON' } }, AUTH)).status, 400, 'fazione bloccata');
   assert.equal((await api('POST', B, { id: 'RD_Gold_050' }, AUTH)).status, 409);
   assert.equal((await api('POST', B, { id: 'a b' }, AUTH)).status, 400);
-  assert.equal((await api('POST', B, { id: 'RD_Jammer' }, AUTH)).status, 200);
-  assert.equal((await api('PUT', B + '/RD_Jammer', { fields: { Faction: 'FACTION_EMPIRE' } }, AUTH)).status, 200, 'unico: fazione modificabile');
+  assert.equal((await api('POST', B, { id: 'RD_Prova' }, AUTH)).status, 200);
+  assert.equal((await api('PUT', B + '/RD_Prova', { fields: { Faction: 'FACTION_EMPIRE' } }, AUTH)).status, 200, 'unico: fazione modificabile');
   assert.equal((await api('DELETE', U, null, AUTH)).status, 400, 'quelli letti da Unreal non si eliminano');
-  for (const id of ['RD_Gold_050', 'RD_Jammer']) assert.equal((await api('DELETE', B + '/' + id, null, AUTH)).status, 200);
+  for (const id of ['RD_Gold_050', 'RD_Prova']) assert.equal((await api('DELETE', B + '/' + id, null, AUTH)).status, 200);
   assert.ok((await api('GET', '/api/history?q=RD_Iron_110', null, AUTH)).json.items.some(h => h.field === 'Shield'));
   assert.deepEqual((await api('POST', U + '/revert', null, AUTH)).json.items.find(x => x.id === e.id), r.json.originals[e.id]);
   // fonte aggiornata: valori nuovi, ma resta il campo cambiato nell'app
@@ -1404,13 +1422,13 @@ test('T57 danno dei proiettili: lettura, controlli, effetti e nemici che li usan
   assert.equal(r.status, 200); assert.equal(r.json.projectiles.length, 26);
   assert.deepEqual(r.json.projectiles.find(p => p.id === 'Laser').damage, { SHIELD: 4, HULL: 0.3, ORGANIC: 1.5, GHOST: 0 });
   const { FIELDS } = require('../scripts/new_enemies.js');
-  for (const w of FIELDS.find(f => f.key === 'MainWeapon').options) assert.equal(r.json.projectiles.filter(p => p.weapons.includes(w)).length, 1, w);
+  for (const w of FIELDS.find(f => f.key === 'MainWeapon' && f.kinds[0] === 'RD').options) assert.equal(r.json.projectiles.filter(p => p.weapons.includes(w)).length, 1, w);
   assert.equal((await api('PUT', '/api/projectile-damage', {}, AUTH)).status, 404, 'sola lettura');
   assert.deepEqual([r.json.bodies.length, r.json.bodies.find(b => b.id === 'Zanion').body], [15, 'ORGANIC']);
   fs.writeFileSync(f, JSON.stringify({ projectiles: [], bodies: [{ id: 'Zanion', body: 'SHIELD' }] })); assert.throws(() => readDamage(f), /tipo di corpo non valido per Zanion/);
 });
 
-test('T58 schede Weapons e Pawns: lettura, controlli e testi', async () => {
+test('T58 pagina Weapons e dettagli dei pawn: lettura, controlli e testi', async () => {
   const { readSheet } = require('../scripts/new_enemies.js'), { nsText } = require('../new_enemies.js');
   const dir = fs.mkdtempSync(path.join(os.tmpdir(), 'hg-sheet-')), put = d => fs.writeFileSync(path.join(dir, 'x.json'), JSON.stringify(d));
   assert.deepEqual(readSheet('x', dir), { source: '', fields: [], items: [] }); // file non ancora esportato

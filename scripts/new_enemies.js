@@ -1,7 +1,7 @@
-// Nuovi nemici semplificati (scheda DATABASE › New Enemies): una riga per Data Asset UHsShipEnemyData, senza tier.
+// Pawn semplificati (scheda DATABASE › New Enemies, pagina Pawns): raider, creature e fantasmi, una riga per Data Asset, senza tier.
 // Tabella con lo stesso schema dei nemici (id, current_json, original_json, updated_at); id = nome senza prefisso: BP_<id> è il Blueprint, DA_<id> il Data Asset.
 // Nomi: RD_<Fazione>_<numero> per i raider (fazione bloccata su quella del nome), CR_<Specie>_<numero> per le creature,
-// numeri a tre cifre a scaglioni di 10 per classe di pericolosità (0xx leggere, 1xx medie, 2xx pesanti; 010 = il più debole); RD_<Nome> o CR_<Nome> per gli unici.
+// GH_<Tipo>_<numero> per i fantasmi (GH_Mask_010), numeri a tre cifre a scaglioni di 10 per classe di pericolosità (0xx leggere, 1xx medie, 2xx pesanti; 010 = il più debole); RD_<Nome> o CR_<Nome> per gli unici.
 // Riempita da data/new_enemies.json a ogni avvio: le righe nuove si aggiungono, quelle cambiate alla fonte si aggiornano
 // conservando i campi modificati nell'app.
 //   GET    /api/new-enemies                {items, originals, seeded, fields, factions}
@@ -11,7 +11,7 @@
 //   POST   /api/new-enemies/reset-all
 //   DELETE /api/new-enemies/:id            solo per i nemici aggiunti dall'app
 //   GET    /api/projectile-damage          data/projectile_damage.json, sola lettura (scheda Danno proiettili)
-//   GET    /api/new-enemy-sheets           data/new_weapons.json e data/new_pawns.json, sola lettura (pagine Weapons e Pawns)
+//   GET    /api/new-enemy-sheets           data/new_weapons.json (pagina Weapons) e data/new_pawns.json (suggerimenti della pagina Pawns), sola lettura
 //   GET    /api/combat-styles              {styles, styleParams, commonParams, items, originals} (pagina Combat Styles)
 //   PUT    /api/combat-styles/:id          {fields}     id = Aggressive, HitAndRun, Ranged o Common (valori comuni a tutti i pawn)
 //   POST   /api/combat-styles/:id/revert e /api/combat-styles/reset-all
@@ -31,43 +31,109 @@ for (const k of Object.keys(NAME_FACTIONS)) NAME_FACTIONS[k] = 'FACTION_' + NAME
 // Scelte dei campi a elenco: { campo: { chiave del C++: nome mostrato } }.
 const OPTIONS = JSON.parse(fs.readFileSync(path.join(__dirname, '..', 'data', 'new_enemy_options.json'), 'utf8'));
 const pick = k => ({ options: Object.keys(OPTIONS[k]), names: OPTIONS[k] });
-// Nomi, limiti e scelte come nel C++: la pagina disegna le colonne da questo elenco. "def" = valore di un nemico nuovo.
-const FIELDS = [
-  { key: 'Name', label: 'Nome', group: 'Identità', text: true, max: 80, def: '' }, // nome visibile dell'identity, da tradurre
-  { key: 'Faction', label: 'Fazione', group: 'Identità', options: FACTIONS, def: 'FACTION_NONE' },
-  { key: 'bAlwaysHostileToPlayer', label: 'Sempre ostile al giocatore', group: 'Identità', bool: true, def: false }, // no = decide la fazione
-  { key: 'Integrity', label: 'Integrità', group: 'Vita', min: 1, def: 1000 },
-  { key: 'Shield', label: 'Scudo', group: 'Vita', min: 0, def: 0 },
-  { key: 'ShieldRechargeDelay', label: 'Attesa ricarica (s)', group: 'Vita', min: 0, def: 25 },
-  { key: 'ShieldRechargeRate', label: 'Ricarica al secondo', group: 'Vita', min: 0, max: 1, pct: true, def: 0.1 },
-  { key: 'MainWeapon', label: 'Arma', group: 'Arma principale', ...pick('MainWeapon'), def: 'GatlingIron' },
-  { key: 'MinDamage', label: 'Danno minimo', group: 'Arma principale', min: 0, def: 0 },
-  { key: 'MaxDamage', label: 'Danno massimo', group: 'Arma principale', min: 0, def: 0 },
-  { key: 'ShotsPerSecond', label: 'Colpi al secondo', group: 'Arma principale', min: 0.01, def: 1 },
-  { key: 'Accuracy', label: 'Precisione', group: 'Arma principale', min: 0, max: 1, pct: true, def: 0.75 },
-  { key: 'RocketsPerLaunch', label: 'Razzi lanciati insieme', group: 'Razzi', min: 0, int: true, def: 0 },
-  { key: 'RocketWeapon', label: 'Tipo di razzo', group: 'Razzi', ...pick('RocketWeapon'), def: 'None' },
-  { key: 'RocketDamage', label: 'Danno per razzo', group: 'Razzi', min: 0, def: 0 },
-  { key: 'RocketInterval', label: 'Intervallo (s)', group: 'Razzi', min: 0.1, def: 10 },
-  { key: 'MaxSpeed', label: 'Velocità (cm/s)', group: 'Movimento', min: 1, def: 1800 },
-  { key: 'TurnRate', label: 'Virata (gradi/s)', group: 'Movimento', min: 1, def: 60 },
-  { key: 'CombatStyle', label: 'Stile di combattimento', group: 'Movimento', ...pick('CombatStyle'), def: 'Aggressive' },
-  { key: 'EngineSound', label: 'Suono del motore', group: 'Suono del motore', ...pick('EngineSound'), def: 'EngineMain' },
-  { key: 'EngineVolume', label: 'Volume', group: 'Suono del motore', min: 0, max: 5, def: 1.5 }, // 1 = come registrato
-  { key: 'EngineSoundDistance', label: 'Distanza di ascolto (m)', group: 'Suono del motore', min: 10, max: 1000, def: 280 },
-  { key: 'TrailEffect', label: 'VFX della scia', group: 'Scia', ...pick('TrailEffect'), def: 'Ribbon' },
-  { key: 'LootRule', label: 'Regola del bottino', group: 'Bottino', ...pick('LootRule'), def: 'None' },
+// Tipo di pawn, dal prefisso dell'ID. Ogni tipo ha la propria classe dati in Unreal: UHsShipEnemyData, UHsCreatureEnemyData, UHsGhostEnemyData.
+const KINDS = { RD: 'Raider', CR: 'Creatura', GH: 'Fantasma' };
+function kindOf(id) { const k = String(id).slice(0, 3); return k === 'CR_' ? 'CR' : k === 'GH_' ? 'GH' : 'RD'; }
+const BODIES = { HULL: 'Scafo', ORGANIC: 'Creatura', GHOST: 'Fantasma' }; // ENTDamageBodyType: colonna dei danni quando si colpisce il corpo
+const only = (kinds, list) => list.map(f => ({ ...f, kinds }));
+const withNone = k => ({ options: ['None', ...Object.keys(OPTIONS[k])], names: { None: 'nessuna', ...OPTIONS[k] } });
+const sound = group => [
+  { key: 'EngineSound', label: group, group, ...pick('EngineSound'), def: 'EngineMain' },
+  { key: 'EngineVolume', label: 'Volume', group, min: 0, max: 5, def: 1.5 }, // 1 = come registrato
+  { key: 'EngineSoundDistance', label: 'Distanza di ascolto (m)', group, min: 10, max: 1000, def: 280 },
 ];
+// Attacchi speciali di una creatura (SpecialAttacks), lista: danno, distanze in cm, tempi in secondi. nullable = campo che quell'attacco non usa.
+const ATTACK_FIELDS = [
+  { key: 'Type', label: 'Attacco', options: ['CHARGE', 'EXPLOSION', 'BEAM', 'ROAR'], names: { CHARGE: 'Carica', EXPLOSION: 'Esplosione a contatto', BEAM: 'Raggio', ROAR: 'Urlo' } },
+  { key: 'Damage', label: 'Danno', min: 0, help: 'Il raggio fa questo danno 5 volte al secondo' },
+  { key: 'Range', label: 'Distanza (cm)', min: 0, pair: true, help: 'Distanza minima e massima dal bersaglio' },
+  { key: 'Interval', label: 'Intervallo (s)', min: 0, help: 'Pausa prima di ripetere lo stesso attacco' },
+  { key: 'WindUp', label: 'Preparazione (s)', min: 0, help: 'Il tempo per schivare' },
+  { key: 'Duration', label: 'Durata (s)', min: 0 },
+  { key: 'Speed', label: 'Velocità (cm/s)', min: 0, nullable: true },
+  { key: 'BeamLength', label: 'Lunghezza raggio (cm)', min: 0, nullable: true },
+  { key: 'Stun', label: 'Stordimento (s)', min: 0, help: 'Secondi di blocco dei comandi' },
+  { key: 'Push', label: 'Spinta', min: 0, help: 'Spinta sulla nave colpita' },
+];
+// Nomi, limiti e scelte come nel C++: la pagina disegna le colonne da questo elenco, con i soli campi del tipo di pawn ("kinds").
+// "def" = valore di un pawn nuovo; "nullable" = il campo c'è ma quel pawn non lo usa (null). La stessa chiave può comparire una volta per tipo.
+const ALL = ['RD', 'CR', 'GH'];
+const FIELDS = [
+  ...only(ALL, [
+    { key: 'Name', label: 'Nome', group: 'Identità', text: true, max: 80, def: '' }, // nome visibile dell'identity, da tradurre
+    { key: 'Faction', label: 'Fazione', group: 'Identità', options: FACTIONS, def: 'FACTION_NONE' },
+    { key: 'bAlwaysHostileToPlayer', label: 'Sempre ostile al giocatore', group: 'Identità', bool: true, def: false }, // no = decide la fazione
+  ]),
+  ...only(['CR'], [{ key: 'BodyType', label: 'Tipo di corpo', group: 'Identità', options: Object.keys(BODIES), names: BODIES, def: 'ORGANIC' }]),
+  ...only(['GH'], [{ key: 'BodyType', label: 'Tipo di corpo', group: 'Identità', options: Object.keys(BODIES), names: BODIES, def: 'HULL' }]),
+  ...only(ALL, [
+    { key: 'Integrity', label: 'Integrità', group: 'Vita', min: 1, def: 1000 },
+    { key: 'Shield', label: 'Scudo', group: 'Vita', min: 0, def: 0 },
+    { key: 'ShieldRechargeDelay', label: 'Attesa ricarica (s)', group: 'Vita', min: 0, def: 25 },
+    { key: 'ShieldRechargeRate', label: 'Ricarica al secondo', group: 'Vita', min: 0, max: 1, pct: true, def: 0.1 },
+  ]),
+  ...only(['RD'], [
+    { key: 'MainWeapon', label: 'Arma', group: 'Arma principale', ...pick('MainWeapon'), def: 'GatlingIron' },
+    { key: 'MinDamage', label: 'Danno minimo', group: 'Arma principale', min: 0, def: 0 },
+    { key: 'MaxDamage', label: 'Danno massimo', group: 'Arma principale', min: 0, def: 0 },
+    { key: 'ShotsPerSecond', label: 'Colpi al secondo', group: 'Arma principale', min: 0.01, def: 1 },
+    { key: 'Accuracy', label: 'Precisione', group: 'Arma principale', min: 0, max: 1, pct: true, def: 0.75 },
+    { key: 'RocketsPerLaunch', label: 'Razzi lanciati insieme', group: 'Razzi', min: 0, int: true, def: 0 },
+    { key: 'RocketWeapon', label: 'Tipo di razzo', group: 'Razzi', ...pick('RocketWeapon'), def: 'None' },
+    { key: 'RocketDamage', label: 'Danno per razzo', group: 'Razzi', min: 0, def: 0 },
+    { key: 'RocketInterval', label: 'Intervallo (s)', group: 'Razzi', min: 0.1, def: 10 },
+  ]),
+  ...only(['CR'], [
+    { key: 'MainWeapon', label: 'Arma', group: 'Arma principale', ...withNone('MainWeapon'), def: 'None' }, // None = solo attacchi speciali
+    { key: 'MinDamage', label: 'Danno minimo', group: 'Arma principale', min: 0, nullable: true, def: null },
+    { key: 'MaxDamage', label: 'Danno massimo', group: 'Arma principale', min: 0, nullable: true, def: null },
+    { key: 'AttackRange', label: 'Distanza di attacco (cm)', group: 'Arma principale', min: 0, nullable: true, def: null },
+    { key: 'AttackInterval', label: 'Intervallo (s)', group: 'Arma principale', min: 0, nullable: true, def: null },
+    { key: 'BurstDuration', label: 'Durata raffica (s)', group: 'Arma principale', min: 0, nullable: true, def: null, help: '0 = un colpo per punto di sparo a ogni attacco' },
+    { key: 'BurstShotsPerSecond', label: 'Colpi al secondo', group: 'Arma principale', min: 0, nullable: true, def: null, help: 'Vale solo durante la raffica' },
+    { key: 'DashDamageFraction', label: 'Vita persa', group: 'Scatto', min: 0, max: 1, pct: true, def: 0, help: 'Parte della vita persa che fa partire lo scatto' },
+    { key: 'DashSpeed', label: 'Velocità (cm/s)', group: 'Scatto', min: 0, nullable: true, def: null },
+    { key: 'DashWeapon', label: 'Arma', group: 'Scatto', ...withNone('MainWeapon'), def: 'None' },
+    { key: 'SpecialAttacks', label: 'Attacchi speciali', group: 'Attacchi speciali', attacks: true, def: [] },
+  ]),
+  ...only(['GH'], [
+    { key: 'AttackRange', label: 'Distanza di attacco (cm)', group: 'Inseguimento', min: 0, def: 5000, help: 'Da qui parte l\'inseguimento' },
+    { key: 'ChaseSpeed', label: 'Velocità (cm/s)', group: 'Inseguimento', min: 0, def: 1500 },
+    { key: 'ChaseTime', label: 'Durata (s)', group: 'Inseguimento', min: 0, def: 3 },
+    { key: 'BiteDistance', label: 'Distanza (cm)', group: 'Morso', min: 0, def: 1500 },
+    { key: 'SoulDamage', label: 'Danno anima', group: 'Morso', min: 0, def: 0, help: 'Punti anima tolti, non vita' },
+    { key: 'MinDamage', label: 'Danno minimo', group: 'Morso', min: 0, def: 0, help: 'Danno allo scafo' },
+    { key: 'MaxDamage', label: 'Danno massimo', group: 'Morso', min: 0, def: 0, help: 'Danno allo scafo' },
+    { key: 'PauseAfterBite', label: 'Pausa dopo morso (s)', group: 'Morso', min: 0, def: 1 },
+    { key: 'PauseAfterMiss', label: 'Pausa se manca (s)', group: 'Morso', min: 0, def: 1 },
+    { key: 'VisibleTime', label: 'Visibile (s)', group: 'Visibilità', min: 0, def: 3, help: 'Si alterna con Invisibile, con una variazione del 20%' },
+    { key: 'InvisibleTime', label: 'Invisibile (s)', group: 'Visibilità', min: 0, def: 2 },
+    { key: 'HitVisibleTime', label: 'Dopo un colpo (s)', group: 'Visibilità', min: 0, def: 1, help: 'Quanto resta visibile dopo un colpo ricevuto' },
+  ]),
+  ...only(ALL, [
+    { key: 'MaxSpeed', label: 'Velocità (cm/s)', group: 'Movimento', min: 1, def: 1800 },
+    { key: 'TurnRate', label: 'Virata (gradi/s)', group: 'Movimento', min: 1, def: 60 },
+    { key: 'CombatStyle', label: 'Stile di combattimento', group: 'Movimento', ...pick('CombatStyle'), def: 'Aggressive' },
+  ]),
+  ...only(['RD'], sound('Suono del motore')),
+  ...only(['CR', 'GH'], sound('Suono del corpo')),
+  ...only(ALL, [
+    { key: 'TrailEffect', label: 'VFX della scia', group: 'Scia', ...pick('TrailEffect'), def: 'Ribbon' },
+    { key: 'LootRule', label: 'Regola del bottino', group: 'Bottino', ...pick('LootRule'), def: 'None' },
+  ]),
+];
+const fieldsOf = id => FIELDS.filter(f => f.kinds.includes(kindOf(id)));
 
 // Fazione scritta nel nome di un raider, o '' (unici e creature: la fazione resta modificabile).
 function nameFaction(id) { const m = String(id).match(/^RD_([A-Za-z]+)_\d{3}$/); return (m && Object.hasOwn(NAME_FACTIONS, m[1]) && NAME_FACTIONS[m[1]]) || ''; }
 // Regola dei nomi per i nemici creati nell'app: '' se va bene.
 function nameProblem(id) {
-  const m = String(id).match(/^(RD|CR)_([A-Za-z]+)(?:_(\d{3}))?$/);
-  if (!m) return 'nome non valido: RD_Fazione_010, CR_Specie_010 oppure RD_Nome per gli unici';
+  const m = String(id).match(/^(RD|CR|GH)_([A-Za-z]+)(?:_(\d{3}))?$/);
+  if (!m) return 'nome non valido: RD_Fazione_010, CR_Specie_010, GH_Tipo_010 oppure RD_Nome per gli unici';
   if (m[3] === '000') return 'il numero parte da 001';
   if (m[3] > '299') return 'numero fuori dalle classi: 0xx leggere, 1xx medie, 2xx pesanti';
   const known = Object.keys(NAME_FACTIONS).find(k => k.toLowerCase() === m[2].toLowerCase());
+  if (m[1] === 'GH') return m[3] ? '' : 'per i fantasmi serve un numero a tre cifre';
   if (m[1] === 'CR') return '';
   if (/^pirates?$/i.test(m[2])) return 'per i pirati scrivi Batiki';
   if (m[3] && !known) return 'fazione non riconosciuta nel nome: ' + m[2];
@@ -76,6 +142,12 @@ function nameProblem(id) {
 }
 
 function problem(f, v) {
+  if (f.nullable && v === null) return '';
+  if (f.attacks) {
+    if (!Array.isArray(v) || v.length > 10) return `${f.label}: serve un elenco di al massimo 10 attacchi`;
+    for (const a of v) { const p = !a || typeof a !== 'object' || Object.keys(a).some(k => !ATTACK_FIELDS.some(x => x.key === k)) ? 'attacco non valido' : styleProblem(ATTACK_FIELDS, a); if (p) return `${f.label}: ${p}`; }
+    return '';
+  }
   if (f.text) return typeof v === 'string' && v.length <= f.max ? '' : `${f.label}: testo di al massimo ${f.max} caratteri`;
   if (f.bool) return typeof v === 'boolean' ? '' : `${f.label}: serve sì o no`;
   if (f.options) return f.options.includes(v) ? '' : `${f.label}: valore non in elenco`;
@@ -85,13 +157,12 @@ function problem(f, v) {
   if (f.max !== undefined && v > f.max) return `${f.label}: il massimo è ${f.max}`;
   return '';
 }
-// Controlla un nemico intero: prima frase di errore, o '' se è valido.
-function check(e) {
+// Controlla un pawn intero: prima frase di errore, o '' se è valido. locked = fazione bloccata: quella del nome, o quella letta da Unreal se è diversa.
+function check(e, locked = nameFaction(e.id)) {
   if (!NAME_RE.test(e.id || '')) return 'nome non valido: solo lettere, numeri e _';
-  for (const f of FIELDS) { const p = problem(f, e[f.key]); if (p) return p; }
-  const nf = nameFaction(e.id);
-  if (nf && e.Faction !== nf) return 'la fazione è nel nome: per cambiarla duplica il nemico con un nome nuovo';
-  return e.MinDamage > e.MaxDamage ? 'il danno minimo supera il massimo' : '';
+  for (const f of fieldsOf(e.id)) { const p = problem(f, e[f.key]); if (p) return p; }
+  if (locked && e.Faction !== locked) return 'la fazione è nel nome: per cambiarla duplica il pawn con un nome nuovo';
+  return e.MaxDamage !== null && e.MinDamage > e.MaxDamage ? 'il danno minimo supera il massimo' : '';
 }
 
 function migrate(db, jsonPath = JSON_PATH) {
@@ -101,14 +172,14 @@ function migrate(db, jsonPath = JSON_PATH) {
   try {
     const get = db.prepare('SELECT * FROM new_enemies WHERE id = ?');
     // righe create prima di un campo nuovo: prendono il valore predefinito (per il Nome, il vecchio id)
-    const blank = o => Object.fromEntries(FIELDS.filter(f => o[f.key] === undefined).map(f => [f.key, f.key === 'Name' ? o.id : f.def]));
+    const blank = o => Object.fromEntries(fieldsOf(o.id).filter(f => o[f.key] === undefined).map(f => [f.key, f.key === 'Name' ? o.id : f.def]));
     for (const r of db.prepare('SELECT * FROM new_enemies').all()) {
       const fill = j => { const o = JSON.parse(j); return JSON.stringify({ ...o, ...blank(o) }); };
       if ([r.original_json, r.current_json].some(j => Object.keys(blank(JSON.parse(j))).length)) db.prepare('UPDATE new_enemies SET current_json = ?, original_json = ? WHERE id = ?').run(fill(r.current_json), fill(r.original_json), r.id);
     }
     // "previous" = vecchio id (o elenco di vecchi id) di un nemico rinominato: la riga cambia nome e conserva le modifiche fatte nell'app
     for (const { previous, ...r } of rows) {
-      const err = check(r); if (err) throw new Error(`data/new_enemies.json, ${r.id}: ${err}`);
+      const lock = nameFaction(r.id) && r.Faction, err = check(r, lock); if (err) throw new Error(`data/new_enemies.json, ${r.id}: ${err}`);
       const json = JSON.stringify(r), had = get.get(r.id) ? null : [].concat(previous || []).map(p => get.get(p)).find(Boolean);
       if (had) {
         const ren = j => JSON.stringify({ ...JSON.parse(j), id: r.id });
@@ -119,9 +190,9 @@ function migrate(db, jsonPath = JSON_PATH) {
       if (old.original_json === json) continue;
       const cur = JSON.parse(old.current_json), orig = JSON.parse(old.original_json);
       let next = { ...r };
-      for (const f of FIELDS) if (cur[f.key] !== orig[f.key]) next[f.key] = cur[f.key];
-      if (nameFaction(r.id)) next.Faction = r.Faction;
-      if (check(next)) next = r; // modifiche non più compatibili con i nuovi valori
+      for (const f of fieldsOf(r.id)) if (cur[f.key] !== undefined && !same(cur[f.key], orig[f.key])) next[f.key] = cur[f.key];
+      if (lock) next.Faction = lock;
+      if (check(next, lock)) next = r; // modifiche non più compatibili con i nuovi valori
       db.prepare('UPDATE new_enemies SET current_json = ?, original_json = ? WHERE id = ?').run(JSON.stringify(next), json, r.id);
     }
     db.exec('COMMIT');
@@ -201,7 +272,7 @@ function create({ db, sendJson, readJsonBody }) {
   function payload() {
     const items = [], originals = {};
     for (const r of db.prepare('SELECT * FROM new_enemies ORDER BY id').all()) { items.push(JSON.parse(r.current_json)); originals[r.id] = JSON.parse(r.original_json); }
-    return { items, originals, seeded: [...seeded], fields: FIELDS, factions: NAME_FACTIONS };
+    return { items, originals, seeded: [...seeded], fields: FIELDS, attackFields: ATTACK_FIELDS, kinds: KINDS, factions: NAME_FACTIONS };
   }
   const fail = (res, status, error) => { sendJson(res, status, { error }); return true; };
   const done = res => { sendJson(res, 200, payload()); return true; };
@@ -241,14 +312,15 @@ function create({ db, sendJson, readJsonBody }) {
     if (urlPath === base && req.method === 'POST') {
       const b = await readJsonBody(req), id = String(b.id || '').trim();
       const bad = nameProblem(id); if (bad) return fail(res, 400, bad);
-      if (db.prepare('SELECT 1 FROM new_enemies WHERE id = ? COLLATE NOCASE').get(id)) return fail(res, 409, 'questo nemico esiste già');
+      if (db.prepare('SELECT 1 FROM new_enemies WHERE id = ? COLLATE NOCASE').get(id)) return fail(res, 409, 'questo pawn esiste già');
       const src = b.from ? get(String(b.from)) : null;
-      if (b.from && !src) return fail(res, 404, 'nemico da copiare non trovato');
+      if (b.from && !src) return fail(res, 404, 'pawn da copiare non trovato');
       const from = src ? JSON.parse(src.current_json) : {}, e = { id };
-      for (const f of FIELDS) e[f.key] = src ? from[f.key] : f.def;
+      for (const f of fieldsOf(id)) e[f.key] = from[f.key] === undefined || problem(f, from[f.key]) ? f.def : from[f.key]; // copiando fra tipi diversi restano solo i campi in comune
       e.Name = /^(RD|CR)_[A-Za-z]+$/.test(id) ? id.slice(3) : ''; // unici: nome proprio; gli altri si scrivono nella tabella
       if (nameFaction(id)) e.Faction = nameFaction(id);
-      else if (!src && id.startsWith('CR_')) e.Faction = 'FACTION_AGGRESSIVECREATURE';
+      else if (!src && kindOf(id) === 'CR') e.Faction = 'FACTION_AGGRESSIVECREATURE';
+      else if (!src && kindOf(id) === 'GH') Object.assign(e, { Faction: 'FACTION_GHOST', bAlwaysHostileToPlayer: true });
       const json = JSON.stringify(e);
       db.prepare('INSERT INTO new_enemies (id, current_json, original_json, updated_at) VALUES (?, ?, ?, ?)').run(id, json, json, now());
       return done(res);
@@ -260,20 +332,20 @@ function create({ db, sendJson, readJsonBody }) {
     const m = urlPath.match(/^\/api\/new-enemies\/([^/]+)(\/revert)?$/);
     if (!m || !(m[2] ? ['POST'] : ['PUT', 'DELETE']).includes(req.method)) return false;
     const id = decodeURIComponent(m[1]), row = get(id);
-    if (!row) return fail(res, 404, 'nemico non trovato: ' + id);
+    if (!row) return fail(res, 404, 'pawn non trovato: ' + id);
     const save = json => { db.prepare('UPDATE new_enemies SET current_json = ?, updated_at = ? WHERE id = ?').run(json, now(), id); return done(res); };
     if (m[2]) return save(row.original_json);
     if (req.method === 'DELETE') {
-      if (seeded.has(id)) return fail(res, 400, 'questo nemico viene da Unreal: non si elimina dall\'app');
+      if (seeded.has(id)) return fail(res, 400, 'questo pawn viene da Unreal: non si elimina dall\'app');
       db.prepare('DELETE FROM new_enemies WHERE id = ?').run(id);
       return done(res);
     }
     const fields = (await readJsonBody(req)).fields || {}, keys = Object.keys(fields);
-    const unknown = keys.find(k => !FIELDS.some(f => f.key === k));
+    const unknown = keys.find(k => !fieldsOf(id).some(f => f.key === k));
     if (!keys.length || unknown) return fail(res, 400, unknown ? 'campo non valido: ' + unknown : 'nessun campo da modificare');
-    const next = { ...JSON.parse(row.current_json), ...fields }, err = check(next);
+    const next = { ...JSON.parse(row.current_json), ...fields }, err = check(next, nameFaction(id) && JSON.parse(row.original_json).Faction);
     return err ? fail(res, 400, err) : save(JSON.stringify(next));
   };
 }
 
-module.exports = { create, migrate, check, nameFaction, nameProblem, FIELDS, JSON_PATH, readDamage, readSheet, migrateStyles, styleProblem, OPTIONS };
+module.exports = { create, migrate, check, nameFaction, nameProblem, kindOf, fieldsOf, FIELDS, ATTACK_FIELDS, JSON_PATH, readDamage, readSheet, migrateStyles, styleProblem, OPTIONS };

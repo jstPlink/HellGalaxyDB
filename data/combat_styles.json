@@ -12,7 +12,7 @@
     {"key":"BreakAwayTime","label":"Durata dell'allontanamento","help":"Per quanto tempo si allontana dopo un attacco. Più lunga = effetto mordi e fuggi più marcato.","group":"Stile","unit":"s","pair":true,"min":0,"suggestedMax":20},
     {"key":"RegroupTime","label":"Durata del raggruppamento","help":"Pausa in formazione prima del prossimo attacco. Più breve = più insistente.","group":"Stile","unit":"s","pair":true,"min":0,"suggestedMax":30},
     {"key":"BattleRadius","label":"Raggio della battaglia","help":"Quanto lontano dal centro dello scontro la squadriglia si raduna fra un attacco e l'altro.","group":"Stile","unit":"cm","min":1000,"suggestedMax":30000},
-    {"key":"HitsToEvade","label":"Colpi per schivare","help":"Colpi ricevuti prima di schivare. Più basso = schiva prima.","group":"Stile","unit":"colpi","int":true,"min":1,"suggestedMax":30},
+    {"key":"HitsToEvade","label":"Colpi per schivare","help":"Colpi ricevuti prima di schivare. Più basso = schiva prima. Le creature usano invece lo Scatto, nella tabella Pawns.","group":"Stile","unit":"colpi","int":true,"min":1,"suggestedMax":30},
     {"key":"SquadSize","label":"Pawn per squadriglia","help":"Quanti pawn attaccano insieme.","group":"Stile","unit":"pawn","int":true,"min":1,"suggestedMax":8}
   ],
   "commonParams": [

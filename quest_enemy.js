@@ -640,9 +640,10 @@ function cellOverlay(td, html){
   i.focus = () => HTMLElement.prototype.focus.call(i, { preventScroll: true }); // la tabella non scorre da sola
   return i;
 }
-function qeEditCell(td, value, save){
-  if(td.querySelector('input')) return; const old = td.innerHTML; const i = cellOverlay(td, '<input class="cell-input" type="number" step="any" value="' + value + '">'); i.focus(); i.select(); let done = false;
-  const end = ok => { if(done) return; done = true; const v = Number(i.value); if(ok && i.value !== '' && Number.isFinite(v) && v !== value) save(v); else td.innerHTML = old; };
+// nullable: la cella vuota vale null (valore non usato)
+function qeEditCell(td, value, save, nullable){
+  if(td.querySelector('input')) return; const old = td.innerHTML; const i = cellOverlay(td, '<input class="cell-input" type="number" step="any" value="' + (value === null ? '' : value) + '">'); i.focus(); i.select(); let done = false;
+  const end = ok => { if(done) return; done = true; const v = Number(i.value); if(ok && nullable && i.value === '' && !i.validity.badInput && value !== null) save(null); else if(ok && i.value !== '' && Number.isFinite(v) && v !== value) save(v); else td.innerHTML = old; };
   i.addEventListener('blur', () => end(true)); i.addEventListener('keydown', e => { if(e.key === 'Enter') end(true); if(e.key === 'Escape') end(false); });
 }
 function renderEnemyWeapons(){

@@ -1,4 +1,4 @@
-// Aggiorna i dati di New Enemies, Weapons, Pawns e Combat Styles dai file letti nell'Editor Unreal.
+// Aggiorna i dati di Pawns, Weapons e Combat Styles (sotto New Enemies) dai file letti nell'Editor Unreal.
 //   node scripts/import_new_enemies.js "<cartella con armi.json, pawn.json e stili.json>"
 // Scrive data/new_enemies.json, new_weapons.json, new_pawns.json e combat_styles.json; un file mancante nella cartella non cambia nulla.
 // Per aggiungere un pawn basta quindi rifare la lettura e lanciare lo script. Le chiavi nuove di armi, suoni, scie e bottino
@@ -7,13 +7,13 @@
 'use strict';
 const fs = require('fs');
 const path = require('path');
+const { fieldsOf, kindOf, nameFaction, ATTACK_FIELDS } = require('./new_enemies.js');
 
 const DATA = path.join(__dirname, '..', 'data');
 const base = v => (v ? String(v).split('/').pop().split('.')[0] : null);
 const uniq = a => [...new Set(a.filter(Boolean))];
 const range = v => { const a = Array.isArray(v) ? v : JSON.parse(v); return a.map(n => n.toLocaleString('it-IT')).join(' – '); };
 const works = f => !!f && f.effective !== false && !/^no\b/i.test(String(f.effective)); // "effective" falso o "no: ..." = campo senza effetto nel gioco
-const BODY = { HULL: 'Scafo', ORGANIC: 'Creatura', GHOST: 'Fantasma' };
 
 function weaponsSheet(src) {
   const fields = [
@@ -40,23 +40,16 @@ function weaponsSheet(src) {
   return { source: 'DA_HsWeaponCatalog e Blueprint dei proiettili, letti da Unreal', fields, items };
 }
 
+// Quello che la tabella Pawns mostra nei suggerimenti: ostilità effettiva, misure, punti di sparo (servono anche al calcolo dei danni) e contenuto del bottino.
 function pawnsSheet(src) {
-  const fields = [
-    ['GameName', 'Nome nel gioco', 'Identità'], ['Body', 'Tipo di corpo', 'Identità'], ['Hostility', 'Ostilità', 'Identità'], ['Original', 'Vecchio pawn', 'Identità'],
-    ['Mesh', 'Mesh', 'Aspetto'], ['Parts', 'Parti aggiunte', 'Aspetto'], ['Materials', 'Materiali', 'Aspetto'], ['Scale', 'Scala', 'Aspetto'], ['Size', 'Dimensioni (m)', 'Aspetto'],
-    ['Muzzles', 'Punti di sparo', 'Armi'],
-    ['TrailWidth', 'Larghezza', 'Scia'], ['TrailColor', 'Colore RGB', 'Scia'],
-    ['LootChance', 'Probabilità', 'Bottino'], ['Loot', 'Contenuto', 'Bottino', true],
-  ].map(([key, label, group, wide]) => ({ key, label, group, wide })); // wide = colonna più larga, per i testi lunghi
+  const fields = [['Hostility', 'Ostilità'], ['Size', 'Dimensioni (m)'], ['Muzzles', 'Punti di sparo'], ['Loot', 'Bottino']].map(([key, label]) => ({ key, label, group: 'Dettagli' }));
   const pct = n => (n * 100).toLocaleString('it-IT', { maximumFractionDigits: 1 }) + '%';
   const items = src.pawns.filter(p => !p.setAside).map(p => {
-    const w = p.weaponPoints || {}, s = p.sizeMetres, loot = p.loot || {}, t = p.trail || {};
+    const w = p.weaponPoints || {}, s = p.sizeMetres, loot = p.loot || {}, drops = loot.drops || [];
     return {
-      id: p.id, GameName: p.markerName, Body: BODY[p.bodyType || (p.id.startsWith('RD_') ? 'HULL' : '')] || null, Hostility: String(p.hostility || '').replace('l altra', 'l\'altra') || null, Original: p.original,
-      Mesh: p.hullMesh, Parts: uniq((p.parts || []).map(x => x.mesh)), Materials: uniq(p.hullMaterials || []), Scale: p.scale, Size: s ? [s.length, s.width, s.height].map(n => n.toLocaleString('it-IT')).join(' × ') : null,
+      id: p.id, Hostility: String(p.hostility || '').replace('l altra', 'l\'altra') || null, Size: s ? [s.length, s.width, s.height].map(n => n.toLocaleString('it-IT')).join(' × ') : null,
       Muzzles: ((w.muzzleSockets || []).length || (w.muzzleOffsets || []).length) || null,
-      TrailWidth: t.width === undefined ? null : t.width, TrailColor: t.color ? t.color.slice(0, 3).join(' / ') : null,
-      LootChance: pct(loot.dropChance || 0), Loot: (loot.drops || []).map(d => `${pct(d.chance)} ${base(d.loot).replace(/^BP_ACS_Loot_(COL-)?/, '')} ${uniq(d.amount).join('-')}`),
+      Loot: loot.dropChance && drops.length ? `Lascia qualcosa: ${pct(loot.dropChance)}. Una sola voce: ` + drops.map(d => `${pct(d.chance)} ${base(d.loot).replace(/^BP_ACS_(Loot_)?(COL-)?/, '')} ${uniq(d.amount).join('-')}`).join(', ') : null,
     };
   });
   return { source: 'Blueprint e Data Asset dei pawn, letti da Unreal', fields, items };
@@ -70,7 +63,7 @@ const TEXTS = {
   BreakAwayTime: 'Per quanto tempo si allontana dopo un attacco. Più lunga = effetto mordi e fuggi più marcato.',
   RegroupTime: 'Pausa in formazione prima del prossimo attacco. Più breve = più insistente.',
   BattleRadius: 'Quanto lontano dal centro dello scontro la squadriglia si raduna fra un attacco e l\'altro.',
-  HitsToEvade: 'Colpi ricevuti prima di schivare. Più basso = schiva prima.',
+  HitsToEvade: 'Colpi ricevuti prima di schivare. Più basso = schiva prima. Le creature usano invece lo Scatto, nella tabella Pawns.',
   SquadSize: ['Pawn per squadriglia', 'Quanti pawn attaccano insieme.'],
   TimeToMaxSpeed: 'Secondi per passare da fermo alla velocità massima.',
   TurnResponse: 'Quanto è deciso nel correggere la rotta verso il punto da raggiungere.',
@@ -101,8 +94,9 @@ function stylesFile(src) {
   };
 }
 
-const STATS = { Integrity: 'integrity', Shield: 'shield', ShieldRechargeDelay: 'shield_recharge_delay', ShieldRechargeRate: 'shield_recharge_rate', MainWeapon: 'main_weapon', MinDamage: 'min_damage', MaxDamage: 'max_damage', ShotsPerSecond: 'shots_per_second', Accuracy: 'accuracy',
-  RocketsPerLaunch: 'rockets_per_launch', RocketDamage: 'rocket_damage', RocketInterval: 'rocket_interval', MaxSpeed: 'max_speed', TurnRate: 'turn_rate' };
+const snake = k => k.replace(/([a-z])([A-Z])/g, '$1_$2').toLowerCase(); // nome del C++ -> chiave di pawn.json
+const attack = a => Object.fromEntries(ATTACK_FIELDS.map(f => [f.key, a[snake(f.key)]]));
+const NOT_STATS = ['Name', 'Faction', 'bAlwaysHostileToPlayer', 'BodyType', 'SpecialAttacks', 'RocketWeapon', 'CombatStyle', 'EngineSound', 'EngineVolume', 'EngineSoundDistance', 'TrailEffect', 'LootRule'];
 // Righe di data/new_enemies.json: i pawn letti sostituiscono i propri valori, le righe non lette restano come sono.
 function enemyRows(src, styles, prev, oldIds, warn = () => {}) {
   const rows = new Map(prev.map(r => [r.id, r]));
@@ -110,14 +104,19 @@ function enemyRows(src, styles, prev, oldIds, warn = () => {}) {
     const old = rows.get(p.id) || {}, replaced = String(p.deathEvent || '').replace(/^DE_/, '');
     const r = { id: p.id, ...(old.previous ? { previous: old.previous } : {}), Name: old.Name === undefined ? p.markerName || '' : old.Name };
     const replaces = old.replaces || (oldIds.has(replaced) ? replaced : ''); if (replaces) r.replaces = replaces;
-    for (const k in STATS) { r[k] = p.stats[STATS[k]]; if (r[k] === undefined) throw new Error(`${p.id}: manca ${STATS[k]}`); }
-    r.Faction = p.faction;
+    // i valori di combattimento del tipo di pawn, con i nomi del C++; gli altri campi sono letti sotto
+    for (const f of fieldsOf(p.id)) if (!NOT_STATS.includes(f.key)) {
+      r[f.key] = p.stats[snake(f.key)]; if (r[f.key] === undefined) throw new Error(`${p.id}: manca ${snake(f.key)}`);
+      if (f.options && r[f.key] === null) r[f.key] = 'None';
+    }
+    const kind = kindOf(p.id); if (kind !== 'RD') r.BodyType = p.bodyType; if (kind === 'CR') r.SpecialAttacks = (p.specialAttacks || []).map(attack);
+    r.Faction = p.faction; if (nameFaction(p.id) && nameFaction(p.id) !== p.faction) warn(`${p.id}: in Unreal la fazione è ${p.faction}, diversa da quella del nome`);
     r.bAlwaysHostileToPlayer = p.alwaysHostileToPlayer === undefined ? old.bAlwaysHostileToPlayer : p.alwaysHostileToPlayer;
     if (r.bAlwaysHostileToPlayer === undefined) { r.bAlwaysHostileToPlayer = false; warn(`${p.id}: alwaysHostileToPlayer non c'è in pawn.json, scritto false: controllare`); }
     r.CombatStyle = styles[p.id] || old.CombatStyle; if (!r.CombatStyle) throw new Error(p.id + ': manca lo stile in stili.json');
     r.LootRule = base(p.loot && p.loot.rule) || 'None';
     // "Rocket" è il razzo comune: nel Data Asset il campo resta None
-    r.RocketWeapon = !p.rocketWeapon || p.rocketWeapon === 'Rocket' ? 'None' : p.rocketWeapon;
+    if (kind === 'RD') r.RocketWeapon = !p.rocketWeapon || p.rocketWeapon === 'Rocket' ? 'None' : p.rocketWeapon;
     r.TrailEffect = (p.trail && p.trail.key) || 'None'; r.EngineSound = (p.sound && p.sound.key) || 'None';
     r.EngineVolume = p.sound ? p.sound.volume : 1.5; r.EngineSoundDistance = p.sound ? p.sound.distanceMetres : 280;
     rows.set(p.id, r);
