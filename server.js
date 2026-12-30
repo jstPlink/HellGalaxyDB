@@ -716,7 +716,7 @@ try { APP_VERSION = fs.readFileSync(path.join(__dirname, 'VERSION'), 'utf8').tri
 // Nessun blocco: chi modifica non viene mai fermato (decisione dell'utente, 2026-10-08).
 const changeLog = []; let changeRev = 0;
 const CHANGE_LABELS = [[/^\/api\/import\/(bundle|delta)/, 'i dati (inviati dall\'app locale)'], [/^\/api\/entities/, 'ENTITIES'], [/^\/api\/modules-sheet/, 'MODULES'], [/^\/api\/tabs\/cargo/, 'CARGO/LOOT'], [/^\/api\/tabs\/items/, 'ITEMS'],
-  [/^\/api\/grid\/entities/, 'Localization Master › Entities'], [/^\/api\/grid\/([a-z]+)/, 'Localization/Events'], [/^\/api\/(modules|enemies|new-enemies|combat-styles|identities|producers|quests|quest-steps|quest-enemy|archetypes|outpost-conquest)/, 'DATABASE'], [/^\/api\/sync\/pull\/(entities|modules|tab|grid)/, 'importazione dal foglio']];
+  [/^\/api\/grid\/entities/, 'Localization Master › Entities'], [/^\/api\/grid\/([a-z]+)/, 'Localization/Events'], [/^\/api\/(modules|enemies|new-enemies|combat-styles|factions|identities|producers|quests|quest-steps|quest-enemy|archetypes|outpost-conquest)/, 'DATABASE'], [/^\/api\/sync\/pull\/(entities|modules|tab|grid)/, 'importazione dal foglio']];
 function recordChange(req, urlPath, queryString, status) {
   if (status >= 400 || req.method === 'GET') return;
   if (/^\/api\/(agent|project-update|unreal|users|remote)\b/.test(urlPath) || /^\/api\/sync\/unreal/.test(urlPath)) return;
@@ -747,6 +747,7 @@ const HISTORY_SNAP = [
   ['DATABASE › enemies', 'SELECT id, current_json AS j FROM enemies'],
   ['DATABASE › new enemies', 'SELECT id, current_json AS j FROM new_enemies'],
   ['DATABASE › combat styles', 'SELECT id, current_json AS j FROM combat_styles'],
+  ['DATABASE › fazioni', 'SELECT id, current_json AS j FROM factions'],
   ['DATABASE › quest', 'SELECT id, current_json AS j FROM quests'],
   ['DATABASE › passi quest', 'SELECT id, current_json AS j FROM quest_steps'],
   ['DATABASE › outpost conquest', 'SELECT id, current_json AS j FROM outpost_conquest'],
@@ -760,6 +761,7 @@ function takeHistorySnapshot() {
   return snap;
 }
 const hv = v => (v === undefined || v === null ? '' : typeof v === 'object' ? JSON.stringify(v) : String(v));
+const hp = v => (/^data:image\//.test(hv(v)) ? '(immagine)' : hv(v)); // le icone non si scrivono per intero
 function recordHistory(before, req, urlPath, queryString) {
   const after = takeHistorySnapshot();
   const user = String(req.headers['x-hg-user'] ? decodeURIComponent(String(req.headers['x-hg-user'])) : 'sistema').slice(0, 60);
@@ -773,7 +775,7 @@ function recordHistory(before, req, urlPath, queryString) {
       if (bj === aj) continue;
       if (bj === undefined) { rows.push([area, id, '(riga)', '', 'aggiunta']); continue; }
       let bo, ao; try { bo = JSON.parse(bj); ao = JSON.parse(aj); } catch (e) { rows.push([area, id, '(riga)', '', 'modificata']); continue; }
-      for (const k of new Set([...Object.keys(bo), ...Object.keys(ao)])) if (hv(bo[k]) !== hv(ao[k])) rows.push([area, id, k, hv(bo[k]), hv(ao[k])]);
+      for (const k of new Set([...Object.keys(bo), ...Object.keys(ao)])) if (hv(bo[k]) !== hv(ao[k])) rows.push([area, id, k, hp(bo[k]), hp(ao[k])]);
     }
     for (const id of b.keys()) if (!a.has(id)) rows.push([area, id, '(riga)', 'presente', 'rimossa']);
   }

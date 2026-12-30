@@ -249,6 +249,10 @@
     background: var(--surface); border:1px solid var(--border-soft); border-radius:10px; padding:14px 16px 10px;
     display:flex; flex-direction:column; gap:10px;
   }
+  /* Grafici affiancati finche' ci stanno interi, altrimenti uno sotto l'altro: titolo e legenda vanno a capo e non contano per la larghezza. */
+  .chart-row{ display:flex; flex-wrap:wrap; gap:14px; }
+  .chart-row > .chart-card{ flex:1 1 auto; min-width:0; max-width:100%; margin:0; }
+  .chart-row .chart-head, .chart-row .chart-legend{ width:0; min-width:100%; }
   .chart-head{ display:flex; align-items:center; gap:10px; flex-wrap:wrap; justify-content:space-between; }
   .chart-title{ font-size:13px; font-weight:600; color: var(--text); }
   .chart-title .sub{ font-weight:400; color: var(--text-faint); font-size:11.5px; margin-left:6px; }
@@ -665,6 +669,8 @@
   <section class="panel" id="panel-enemycalc" hidden></section>
   <section class="panel" id="panel-newenemies" hidden></section>
   <section class="panel" id="panel-neweapons" hidden></section>
+  <section class="panel" id="panel-neabilities" hidden></section>
+  <section class="panel" id="panel-nefactions" hidden></section>
   <section class="panel" id="panel-nestyles" hidden></section>
   <section class="panel" id="panel-projdamage" hidden></section>
   <section class="panel" id="panel-stations" hidden>
@@ -743,6 +749,7 @@
       </button>
     </div>
 
+    <div class="chart-row">
     <div class="chart-card">
       <div class="chart-head">
         <div class="chart-title">Indice di minaccia<span class="sub">&nbsp;&middot; &radic;(EHP &times; DPS) &mdash; stima combinata di sopravvivenza e potenza di fuoco</span></div>
@@ -756,6 +763,7 @@
         <div class="chart-title">Sopravvivenza vs potenza di fuoco<span class="sub">&nbsp;&middot; EHP (integrit&agrave;+scudo) contro DPS, scala logaritmica &mdash; cerchio con bordo rosso = Boss</span></div>
       </div>
       <div class="chart-scroll"><svg id="enemyScatterChart"></svg></div>
+    </div>
     </div>
 
     <div class="table-shell">
@@ -1211,7 +1219,7 @@ const GROUPS = [
     {id:'d_stations', label:'Stations', pages:[{id:'dbstations',label:'Stations'}]},
     {id:'d_quest', label:'Quest', pages:[{id:'quest',label:'Elenco'},{id:'questgraph',label:'Grafo'},{id:'queststeps',label:'Passi'},{id:'questcheck',label:'Da controllare'}]},
     {id:'d_enemies', label:'Enemies', temp:true, pages:[{id:'enemies',label:'Nemici'},{id:'enemyarch',label:'Archetipi'},{id:'enemyweapons',label:'Armi'},{id:'enemycalc',label:'Calcolatore'}]},
-    {id:'d_newenemies', label:'New Enemies', temp:true, pages:[{id:'newenemies',label:'Pawns'},{id:'neweapons',label:'Weapons'},{id:'nestyles',label:'Combat Styles'},{id:'projdamage',label:'Danno proiettili'}]},
+    {id:'d_newenemies', label:'New Enemies', temp:true, pages:[{id:'newenemies',label:'Pawns'},{id:'neweapons',label:'Weapons'},{id:'neabilities',label:'Abilities'},{id:'nestyles',label:'Combat Styles'},{id:'nefactions',label:'Fazioni'},{id:'projdamage',label:'Danno proiettili'}]},
     {id:'d_outpost', label:'Outpost Conquest', pages:[{id:'outpost',label:'Catene di eventi'},{id:'outpostroles',label:'Ruoli delle identities'}]},
     {id:'d_identities', label:'Identities', temp:true, pages:[{id:'identities',label:'Identities'}]},
     {id:'d_events', label:'Events', gap:true, pages:[{id:'dbevents',label:'Tipi di evento'},{id:'dbevents_used',label:'Eventi delle quest'},{id:'dbevents_actions',label:'Azioni dei passi'}]},
@@ -1225,7 +1233,7 @@ const GROUPS = [
     {id:'s_identities', label:'IDENTITIES', pages:[{id:'ids_base',label:'IdentitiesBase'},{id:'ids_zone',label:'IdentitiesZone'},{id:'ids_npc',label:'IdentitiesNPC'},{id:'ids_widgets',label:'IdentityWidgets'},{id:'ids_reach',label:'ReachPointBehaviour'},{id:'ids_carto',label:'CartographyRule'}]},
   ]},
 ];
-const PANEL_IDS = ['dbmodules','outpost','outpostroles','dbevents','dbevents_used','dbevents_actions','questgraph','queststeps','questcheck','enemyarch','enemyweapons','enemycalc','newenemies','neweapons','nestyles','projdamage','dbstations','dbloc_stations','dbloc_modules','quest','stations','enemies','identities','entitysheet','modsheet','cargosheet','itemssheet','loc_identities','loc_entities','loc_quest','loc_eventsaudio','evt_mainevents','evt_eventtexts','stn_locks','stn_rules','ids_base','ids_zone','ids_npc','ids_widgets','ids_reach','ids_carto','settings'];
+const PANEL_IDS = ['dbmodules','outpost','outpostroles','dbevents','dbevents_used','dbevents_actions','questgraph','queststeps','questcheck','enemyarch','enemyweapons','enemycalc','newenemies','neweapons','neabilities','nestyles','nefactions','projdamage','dbstations','dbloc_stations','dbloc_modules','quest','stations','enemies','identities','entitysheet','modsheet','cargosheet','itemssheet','loc_identities','loc_entities','loc_quest','loc_eventsaudio','evt_mainevents','evt_eventtexts','stn_locks','stn_rules','ids_base','ids_zone','ids_npc','ids_widgets','ids_reach','ids_carto','settings'];
 const lastPage = {};
 GROUPS.forEach(g => { if(g.children) g.pages = g.children.flatMap(c => c.pages); });
 function childOf(g, pageId){ return g && g.children && g.children.find(c => c.pages.some(p => p.id === pageId)); }
@@ -3079,7 +3087,9 @@ function renderEnemyThreatChart(list = enemyFilteredList(), svgId = 'enemyThreat
   svg.style.display = '';
 
   const usedClasses = Array.from(new Set(rows.map(r => r.weaponClass)));
-  legend.innerHTML = usedClasses.map(c => `<div class="lg-item"><span class="lg-sw" style="background:${CLASS_COLOR[c]||'var(--text-faint)'}"></span>${escapeHtml(c)}</div>`).join('');
+  // Pawns: colore e icona della fazione (chartName, chartColor, chartIcon); Enemies: classe dell'arma
+  if(rows[0].chartName) legend.innerHTML = [...new Map(rows.map(r => [r.chartName, r])).values()].map(r => `<div class="lg-item">${r.chartIcon || `<span class="lg-sw" style="background:${r.chartColor}"></span>`}${escapeHtml(r.chartName)}</div>`).join('');
+  else legend.innerHTML = usedClasses.map(c => `<div class="lg-item"><span class="lg-sw" style="background:${CLASS_COLOR[c]||'var(--text-faint)'}"></span>${escapeHtml(c)}</div>`).join('');
 
   const dataMax = Math.max(...rows.map(r => r.threatIndex));
   const chartMax = dataMax > 0 ? dataMax : 1;
@@ -3109,7 +3119,7 @@ function renderEnemyThreatChart(list = enemyFilteredList(), svgId = 'enemyThreat
     const h = (r.threatIndex/chartMax) * plotH;
     const x = axisW + gap + i*(barW+gap);
     const y = topPad + plotH - h;
-    const color = CLASS_COLOR[r.weaponClass] || 'var(--text-faint)';
+    const color = r.chartColor || CLASS_COLOR[r.weaponClass] || 'var(--text-faint)';
     const path = roundedTopBarPath(x, y, barW, h, 3);
     parts.push(`<path class="chart-bar enemy-bar" data-idx="${i}" d="${path}" fill="${color}" ${r.isBoss ? 'stroke="var(--danger)" stroke-width="1.5"' : ''}></path>`);
     const cx = x + barW/2, baseY = topPad + plotH;
@@ -3151,7 +3161,12 @@ function logTicks(min, max){
 }
 
 function wideRange(v){ const a = Math.min(...v), b = Math.max(...v); return b / a < 10 ? [a / 3, b * 3] : [a, b]; } // pochi nemici simili: spazio per la griglia
-function renderEnemyScatterChart(rows = enemyFilteredList(), svgId = 'enemyScatterChart'){
+// Fasce di difficoltà sul fondo: a minaccia costante vita × danni è costante, cioè una diagonale in scala logaritmica. areas = [nome, minaccia minima, colore].
+function threatAreas(areas, lx0, lx1, ly0, ly1, x, y, w, h, id){
+  const px = lx => x + (lx-lx0)/(lx1-lx0)*w, py = ly => y + h - (ly-ly0)/(ly1-ly0)*h, k = i => i <= 0 ? -20 : i >= areas.length ? 40 : 2*Math.log10(areas[i][1]);
+  return `<clipPath id="${id}"><rect x="${x}" y="${y}" width="${w}" height="${h}"/></clipPath><g clip-path="url(#${id})">` + areas.map((a,i) => `<polygon class="threat-area" points="${[[lx0,k(i)],[lx1,k(i)],[lx1,k(i+1)],[lx0,k(i+1)]].map(([l,t]) => px(l)+','+py(t-l)).join(' ')}" fill="${a[2]}" fill-opacity="0.24"/>`).join('') + '</g>';
+}
+function renderEnemyScatterChart(rows = enemyFilteredList(), svgId = 'enemyScatterChart', areas = null){
   const svg = document.getElementById(svgId);
   if(!rows.length){ svg.style.display = 'none'; return; }
   svg.style.display = '';
@@ -3173,7 +3188,7 @@ function renderEnemyScatterChart(rows = enemyFilteredList(), svgId = 'enemyScatt
   svg.setAttribute('width', width);
   svg.setAttribute('height', height);
 
-  let parts = [];
+  let parts = areas ? [threatAreas(areas, lx0, lx1, ly0, ly1, padL, padT, plotW, plotH, svgId+'Clip')] : [];
   logTicks(xMin*0.85, xMax*1.15).forEach(v => {
     const x = xScale(v);
     parts.push(`<line x1="${x}" y1="${padT}" x2="${x}" y2="${padT+plotH}" stroke="var(--border-soft)" stroke-width="1"/>`);
@@ -3189,9 +3204,9 @@ function renderEnemyScatterChart(rows = enemyFilteredList(), svgId = 'enemyScatt
 
   rows.forEach((r,i) => {
     const cx = xScale(r.ehp), cy = yScale(r.dps);
-    const color = CLASS_COLOR[r.weaponClass] || 'var(--text-faint)';
+    const color = r.chartColor || CLASS_COLOR[r.weaponClass] || 'var(--text-faint)';
     const radius = r.isBoss ? 7 : 4.5;
-    parts.push(`<circle class="scatter-dot" data-idx="${i}" cx="${cx}" cy="${cy}" r="${radius}" fill="${color}" fill-opacity="0.85" stroke="${r.isBoss?'var(--danger)':'var(--surface)'}" stroke-width="${r.isBoss?2:1}"/>`);
+    parts.push(`<circle class="scatter-dot" data-idx="${i}" cx="${cx}" cy="${cy}" r="${radius}" fill="${color}" fill-opacity="${r.chartColor ? 1 : 0.85}" stroke="${r.isBoss?'var(--danger)':'var(--surface)'}" stroke-width="${r.isBoss?2:1}"/>`);
   });
 
   svg.innerHTML = parts.join('');

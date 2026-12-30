@@ -1,4 +1,4 @@
-/* Scheda DATABASE › New Enemies: Pawns (raider, creature e fantasmi, un Data Asset ciascuno, senza tier), Weapons, Combat Styles e Danno proiettili.
+/* Scheda DATABASE › New Enemies: Pawns (raider, creature e fantasmi, un Data Asset ciascuno, senza tier), Weapons, Abilities (attacchi speciali delle creature), Combat Styles, Fazioni e Danno proiettili.
    Va caricato PRIMA dello script di hellgalaxy.html (solo dichiarazioni, come quest_enemy.js).
    Le colonne arrivano dal server (FIELDS in scripts/new_enemies.js); i grafici sono gli stessi di Enemies. */
 // Moltiplicatori di vita e scudo misurati in gioco il 29/12/2026 (DA_DifficultyConfig); i danni non cambiano.
@@ -6,67 +6,74 @@ const NE_LEVELS = [['Facile', .5, .25], ['Normale', 1, 1], ['Difficile', 3, 2]];
 let NE = { items: [], originals: {}, seeded: [], fields: [], attackFields: [], kinds: {}, factions: {} };
 let neUi = { search: '', kind: '', level: 1, sortKey: 'threatIndex', sortDir: -1, form: null };
 
-async function loadNewEnemies(){ [NE, CS] = await Promise.all([apiGet('/api/new-enemies'), apiGet('/api/combat-styles')]); }
+async function loadNewEnemies(){ [NE, CS, FA] = await Promise.all([apiGet('/api/new-enemies'), apiGet('/api/combat-styles'), apiGet('/api/factions')]); }
 // Tipo di pawn dal prefisso dell'ID e campi di quel tipo.
 function neKind(id){ const k = id.slice(0, 3); return k === 'CR_' ? 'CR' : k === 'GH_' ? 'GH' : 'RD'; }
 function neFields(kind){ return NE.fields.filter(f => f.kinds.includes(kind)); }
 function neField(id, key){ return neFields(neKind(id)).find(f => f.key === key); }
 function neDirty(e){ const o = NE.originals[e.id]; return !!o && neFields(neKind(e.id)).some(f => !csSame(o[f.key], e[f.key])); }
-function neDirtyCount(){ return NE.items.filter(neDirty).length + csDirtyIds().length; }
+function neDirtyCount(){ return NE.items.filter(neDirty).length + csDirtyIds().length + FA.items.filter(faDirty).length; }
 function neLocalChanges(add, diff){ NE.items.filter(neDirty).forEach(e => add('New Enemies › Pawns', e.id, diff(neFlat(e), neFlat(NE.originals[e.id]), neFields(neKind(e.id)).map(f => f.key)), '/api/new-enemies/' + encodeURIComponent(e.id) + '/revert'));
-  csDirtyIds().forEach(id => add('New Enemies › Combat Styles', csName(id), diff(CS.items[id], CS.originals[id], Object.keys(CS.items[id])), '/api/combat-styles/' + id + '/revert')); }
+  csDirtyIds().forEach(id => add('New Enemies › Combat Styles', csName(id), diff(CS.items[id], CS.originals[id], Object.keys(CS.items[id])), '/api/combat-styles/' + id + '/revert'));
+  const flat = f => ({ ...f, Icon: f.Icon ? 'immagine' + f.Icon.length : 'nessuna' }); FA.items.filter(faDirty).forEach(f => add('New Enemies › Fazioni', f.Name, diff(flat(f), flat(FA.originals[f.id]), ['Name', 'Color', 'Icon']), '/api/factions/' + f.id + '/revert')); }
 function neFlat(e){ return e.SpecialAttacks ? { ...e, SpecialAttacks: JSON.stringify(e.SpecialAttacks) } : e; }
-async function neResetAll(){ NE = await apiSend('/api/new-enemies/reset-all', 'POST'); CS = await apiSend('/api/combat-styles/reset-all', 'POST'); }
+async function neResetAll(){ NE = await apiSend('/api/new-enemies/reset-all', 'POST'); CS = await apiSend('/api/combat-styles/reset-all', 'POST'); FA = await apiSend('/api/factions/reset-all', 'POST'); }
 const NE_LOCAL = '<span class="ne-local" title="L\'invio dei valori a Unreal non è ancora attivo">Solo nell\'app: le modifiche non arrivano ancora in Unreal</span>';
 // Armi usate da un pawn: la principale, quella dello scatto e, se lancia razzi, il suo tipo di razzo (None = quello comune).
 function neWeaponsOf(e){ return [...new Set([e.MainWeapon, e.DashWeapon].filter(w => w && w !== 'None'))].concat(e.RocketsPerLaunch > 0 ? [!e.RocketWeapon || e.RocketWeapon === 'None' ? 'Rocket' : e.RocketWeapon] : []); }
 
 // Danni al secondo. Raider: arma principale più razzi (danno di una salva diviso l'intervallo).
 // Creature: somma degli attacchi possibili alla distanza migliore; il raggio colpisce 5 volte al secondo. Fantasmi: null, tolgono anima e non vita.
+function neAttackDps(a){ return a.Damage * (a.Type === 'BEAM' ? 5 * a.Duration : 1) / Math.max(a.Interval, .1); }
 function neDps(e, muzzles = 1){
   const kind = neKind(e.id), avg = (e.MinDamage + e.MaxDamage) / 2, per = s => Math.max(s, .1);
   if(kind === 'GH') return null;
   if(kind === 'RD') return avg * e.ShotsPerSecond * e.Accuracy + e.RocketsPerLaunch * e.RocketDamage / e.RocketInterval;
-  const list = (e.SpecialAttacks || []).map(a => ({ range: a.Range, dps: a.Damage * (a.Type === 'BEAM' ? 5 * a.Duration : 1) / per(a.Interval) }));
+  const list = (e.SpecialAttacks || []).map(a => ({ range: a.Range, dps: neAttackDps(a) }));
   if(e.MainWeapon !== 'None' && e.AttackInterval !== null) list.push({ range: [0, e.AttackRange || 0], dps: avg * (e.BurstDuration > 0 ? e.BurstDuration * e.BurstShotsPerSecond : muzzles) / per(e.AttackInterval) });
   return Math.max(0, ...list.map(x => (x.range[0] + x.range[1]) / 2).map(d => list.filter(x => x.range[0] <= d && d <= x.range[1]).reduce((s, x) => s + x.dps, 0)));
 }
+// Aree di difficoltà del grafico vita/danni: [nome, minaccia minima, colore]. Soglie scelte nei vuoti fra i gruppi di pawn del 30/12/2026, uguali a ogni difficoltà del gioco.
+const NE_AREAS = [['Bassa', 0, '#35b56a'], ['Media', 1000, '#ecd51c'], ['Alta', 2500, '#f0781f'], ['Estrema', 6000, '#e02f4f']];
+function neAreaRange(i){ const a = NE_AREAS[i][1], b = NE_AREAS[i + 1]; return !i ? 'sotto ' + qeNum(b[1]) : b ? qeNum(a) + ' – ' + qeNum(b[1]) : 'da ' + qeNum(a); }
+function neArea(threat){ return NE_AREAS.filter(a => threat >= a[1]).pop()[0]; }
 function neInfo(id){ return NS.pawns.items.find(x => x.id === id) || {}; }
 // Valori dei grafici, con le formule di Enemies.
 function neStats(e, level, muzzles){
   const [, hp, sh] = NE_LEVELS[level === undefined ? 1 : level], ehp = e.Integrity * hp + e.Shield * sh, dps = neDps(e, muzzles);
   return { ehp, dps, threatIndex: dps === null ? null : Math.round(Math.sqrt(ehp * Math.max(dps, 1))) };
 }
-// Fazione scritta nel nome (RD_<Fazione>_<numero>): in quel caso il campo Fazione è bloccato.
-function neNameFaction(id, factions){ const m = id.match(/^RD_([A-Za-z]+)_\d{3}$/); return (m && factions[m[1]]) || ''; }
-// La prima cifra del numero è la classe di pericolosità.
-const NE_CLASSES = [['0', 'Leggera (0xx)'], ['1', 'Media (1xx)'], ['2', 'Pesante (2xx)']];
-// Prossimo numero libero nella fascia della classe: a scaglioni di 10 dopo il più alto (010 = il più debole); '' se la fascia è piena.
+// Fazione scritta nel nome (RD_<Fazione>_<classe e numero>): in quel caso il campo Fazione è bloccato.
+function neNameFaction(id, factions){ const m = id.match(/^RD_([A-Za-z]+)_[ABC]\d{2}$/); return (m && factions[m[1]]) || ''; }
+// La lettera è la classe di pericolosità, con i numeri che può usare.
+const NE_CLASSES = [['A', 'Leggera (A01-A39)', 1, 39], ['B', 'Media (B40-B69)', 40, 69], ['C', 'Pesante (C70-C99)', 70, 99]];
+// Prossimo numero libero nella fascia della classe: a scaglioni di 10 dopo il più alto (A10 = il più debole); '' se la fascia è piena.
 function neNextNumber(ids, prefix, cls){
-  const base = Number(cls || 0) * 100, used = ids.filter(i => i.startsWith(prefix + '_')).map(i => i.slice(prefix.length + 1)).filter(n => /^\d{3}$/.test(n)).map(Number).filter(n => n >= base && n < base + 100);
-  let n = (Math.floor(Math.max(base, ...used) / 10) + 1) * 10;
-  if(n >= base + 100){ n = base + 1; while(used.includes(n)) n++; }
-  return n < base + 100 ? String(n).padStart(3, '0') : '';
+  const [letter, , lo, hi] = NE_CLASSES.find(c => c[0] === (cls || 'A')), used = ids.filter(i => i.startsWith(prefix + '_' + letter)).map(i => i.slice(prefix.length + 2)).filter(n => /^\d{2}$/.test(n)).map(Number);
+  let n = used.length ? (Math.floor(Math.max(...used) / 10) + 1) * 10 : Math.ceil(lo / 10) * 10;
+  if(n > hi){ n = lo; while(used.includes(n)) n++; }
+  return n <= hi ? letter + String(n).padStart(2, '0') : '';
 }
+function neNumberOk(num){ const c = NE_CLASSES.find(x => x[0] === num[0]), n = Number(num.slice(1)); return !!c && /^[ABC]\d{2}$/.test(num) && n >= c[2] && n <= c[3]; }
 const NE_PREFIX = { raider: 'RD_', creature: 'CR_', ghost: 'GH_', unique: 'RD_' };
 function neFormName(f){ const who = f.who.trim(); return !who ? '' : f.kind === 'unique' ? 'RD_' + who : NE_PREFIX[f.kind] + who + '_' + f.num; }
 function neFormNumber(f){ f.num = neNextNumber(NE.items.map(e => e.id), NE_PREFIX[f.kind] + f.who.trim(), f.cls); }
 function neOpenForm(from){
-  const m = (from || '').match(/^(RD|CR|GH)_([A-Za-z]+)(_\d{3})?$/), src = NE.items.find(e => e.id === from);
+  const m = (from || '').match(/^(RD|CR|GH)_([A-Za-z]+)(_[ABC]\d{2})?$/), src = NE.items.find(e => e.id === from);
   const kind = m && m[1] === 'CR' ? 'creature' : m && m[1] === 'GH' ? 'ghost' : m && !m[3] ? 'unique' : 'raider';
-  const byFaction = src && Object.keys(NE.factions).find(k => NE.factions[k] === src.Faction);
-  neUi.form = { from: from || '', kind, who: kind === 'raider' ? (byFaction || 'Iron') : kind === 'creature' || kind === 'ghost' ? m[2] : '', cls: m && m[3] && m[3][1] < '3' ? m[3][1] : '0', num: '010' };
+  const byFaction = src && kind === 'raider' && neGroup(src);
+  neUi.form = { from: from || '', kind, who: kind === 'raider' ? (byFaction || 'Iron') : kind === 'creature' || kind === 'ghost' ? m[2] : '', cls: m && m[3] ? m[3][1] : 'A', num: 'A10' };
   neFormNumber(neUi.form); renderNewEnemies(); document.getElementById('neForm').scrollIntoView({ block: 'center' });
 }
 function neFormHtml(){
   const f = neUi.form; if(!f) return ''; const name = neFormName(f);
   return '<div class="chart-card" id="neForm"><div class="chart-head"><div class="chart-title">' + (f.from ? 'Duplica ' + escapeHtml(f.from) : 'Nuovo pawn') + '</div></div><div class="toolbar">'
     + '<select class="selbox" data-nf="kind">' + qeOpts([['raider', 'Raider di una fazione'], ['creature', 'Creatura'], ['ghost', 'Fantasma'], ['unique', 'Raider unico']], f.kind) + '</select>'
-    + (f.kind === 'raider' ? '<select class="selbox" data-nf="who" title="Fazione">' + qeOpts(Object.keys(NE.factions).map(k => [k, k]), f.who) + '</select>'
+    + (f.kind === 'raider' ? '<select class="selbox" data-nf="who" title="Fazione">' + qeOpts(FA.items.map(x => [x.id, x.Name]), f.who) + '</select>'
       : '<input type="text" class="cell-input" style="width:auto;border:1px solid var(--border);border-radius:6px;padding:7px 9px" id="neFormWho" data-nf="who" maxlength="40" placeholder="' + ({ creature: 'Specie, es. Zanion', ghost: 'Tipo, es. Mask' }[f.kind] || 'Nome proprio, es. Jammer') + '" value="' + escapeHtml(f.who) + '">')
-    + (f.kind === 'unique' ? '' : '<select class="selbox" data-nf="cls" title="Classe di pericolosità">' + qeOpts(NE_CLASSES, f.cls) + '</select><input type="text" class="cell-input" style="width:auto;border:1px solid var(--border);border-radius:6px;padding:7px 9px" data-nf="num" id="neFormNum" maxlength="3" size="4" title="Tre cifre, a scaglioni di 10: la prima è la classe, le altre due la forza nella classe" value="' + escapeHtml(f.num) + '">')
+    + (f.kind === 'unique' ? '' : '<select class="selbox" data-nf="cls" title="Classe di pericolosità">' + qeOpts(NE_CLASSES, f.cls) + '</select><input type="text" class="cell-input" style="width:auto;border:1px solid var(--border);border-radius:6px;padding:7px 9px" data-nf="num" id="neFormNum" maxlength="3" size="4" title="Lettera della classe e due cifre: A01-A39 leggere, B40-B69 medie, C70-C99 pesanti" value="' + escapeHtml(f.num) + '">')
     + '<span class="mono" id="neFormName">' + escapeHtml(name ? 'ID ' + name : '—') + '</span><button class="btn primary" data-ne="create">Crea</button><button class="btn ghost" data-ne="cancel">Annulla</button></div>'
-    + '<div class="qe-dim">' + (f.kind === 'raider' ? 'La fazione del nome resta fissa: per cambiarla si duplica il pawn.' : f.kind !== 'unique' ? 'Il numero indica classe e forza: 010 è il più debole.' : 'Per i raider unici: la fazione resta modificabile.') + '</div></div>';
+    + '<div class="qe-dim">' + (f.kind === 'raider' ? 'La fazione del nome resta fissa: per cambiarla si duplica il pawn.' : f.kind !== 'unique' ? 'Lettera e numero indicano classe e forza: A10 è il più debole.' : 'Per i raider unici: la fazione resta modificabile.') + '</div></div>';
 }
 // Vecchio nemico sostituito ("replaces" in data/new_enemies.json) e dove compare oggi: serve a sapere dove rimpiazzarlo.
 function neWhere(e){
@@ -85,11 +92,21 @@ function neLabel(e, all = NE.items){ return !e.Name ? e.id : all.filter(x => x.N
 function neWeaponClass(w){ return !w || w === 'None' ? 'Attacchi speciali' : /^Gatling/.test(w) ? 'Gatling' : w; }
 function neRows(){
   const q = neUi.search.trim().toLowerCase(), k = neUi.sortKey;
-  return NE.items.map(e => ({ ...e, ...neStats(e, neUi.level, neInfo(e.id).Muzzles || 1), weaponClass: neWeaponClass(e.MainWeapon) }))
-    .filter(e => (!neUi.kind || neKind(e.id) === neUi.kind) && (!q || [e.id, e.Name, neFaction(e.Faction), e.MainWeapon, e.CombatStyle].some(v => String(v || '').toLowerCase().includes(q))))
+  return NE.items.map(e => ({ ...e, ...neStats(e, neUi.level, neInfo(e.id).Muzzles || 1), weaponClass: neWeaponClass(e.MainWeapon), ...neChart(e) }))
+    .filter(e => (!neUi.kind || neKind(e.id) === neUi.kind) && (!q || [e.id, e.Name, neFactionName(e), e.MainWeapon, e.CombatStyle].some(v => String(v || '').toLowerCase().includes(q))))
     .sort((a, b) => (typeof a[k] === 'string' ? a[k].localeCompare(b[k]) : a[k] - b[k]) * neUi.sortDir || a.id.localeCompare(b.id));
 }
-function neFaction(v){ return v === 'FACTION_PIRATES' ? 'BATIKI' : v.replace('FACTION_', ''); } // stessa fazione, nome scelto dal progetto
+// Nome di un valore del C++, dalla pagina Fazioni (FACTION_PIRATES = Batiki, FACTION_GENERALENEMY = Enemy).
+function neFaction(v){ const f = FA.items.find(x => x.unreal === v); return f ? f.Name : v === 'FACTION_NONE' ? 'nessuna' : v.replace('FACTION_', ''); }
+// Gruppo di un raider: quello scritto nell'ID se ha la fazione giusta (E-Was), altrimenti quello della fazione. Creature e fantasmi non hanno fazione.
+function neGroup(e){
+  if(neKind(e.id) !== 'RD') return '';
+  const m = e.id.match(/^RD_([A-Za-z]+)_/), own = m && FA.items.find(f => f.id === m[1] && f.unreal === e.Faction), f = own || FA.items.find(x => x.unreal === e.Faction);
+  return f ? f.id : '';
+}
+function faGet(id){ return FA.items.find(f => f.id === id); }
+function neFactionName(e){ const f = faGet(neGroup(e)); return f ? f.Name + ' ' + neFaction(e.Faction) : ''; }
+function neChart(e){ const k = neKind(e.id), f = faGet(neGroup(e)); return f ? { chartName: f.Name, chartColor: f.Color, chartIcon: faIcon(f, 13) } : { chartName: k === 'CR' ? 'Creature' : 'Senza fazione', chartColor: k === 'CR' ? '#c9a27a' : '#8a939c', chartIcon: '' }; }
 function neShow(f, v){ return v === null ? '—' : f.pair ? csShow(v) : f.text ? escapeHtml(v || '—') : f.bool ? (v ? 'sì' : 'no') : f.names ? escapeHtml(f.names[v] || v) : f.options ? escapeHtml(f.key === 'Faction' ? neFaction(v) : v) : f.pct ? qeNum(v * 100, 1) + '%' : qeNum(v, 2); }
 
 // Intestazione stretta: una parola per riga.
@@ -103,29 +120,25 @@ function neCell(f, v, cls, data, extra){
 }
 // Una tabella per tipo di pawn, così ognuna ha solo le colonne che servono.
 function neTable(kind, rows){
-  const F = neFields(kind).filter(f => !f.attacks), groups = [], id = escapeHtml, threat = kind !== 'GH', at = neUi.level === 1 ? '' : ' a ' + NE_LEVELS[neUi.level][0];
+  const F = neFields(kind).filter(f => !f.hidden), groups = [], id = escapeHtml, threat = kind !== 'GH', at = neUi.level === 1 ? '' : ' a ' + NE_LEVELS[neUi.level][0];
   F.forEach((f, i) => { const g = groups[groups.length - 1]; if(g && g.name === f.group) g.n++; else groups.push({ name: f.group, n: 1, at: i }); });
   const first = new Set(groups.map(g => g.at));
   const th = (k, l, cls) => '<th data-ne-sort="' + k + '" class="' + (cls || '') + (neUi.sortKey === k ? ' sorted' : '') + '" style="cursor:pointer">' + neHeadHtml(l) + '<span class="arrow">' + (neUi.sortKey === k ? (neUi.sortDir === 1 ? '↑' : '↓') : '') + '</span></th>';
-  const fixed = (e, f, cls) => { const same = neNameFaction(e.id, NE.factions) === e[f.key]; return '<td class="nowrap' + cls + '" title="' + id((same ? 'Fissa: è nel nome. Per cambiarla duplica il pawn.' : 'Fissa. In Unreal è diversa da quella del nome.') + (neInfo(e.id).Hostility ? ' · ' + neInfo(e.id).Hostility : '')) + '">' + neShow(f, e[f.key]) + '<br><span class="qe-dim">fissa</span></td>'; };
+  const fixed = (e, f, cls) => { const same = neNameFaction(e.id, NE.factions) === e[f.key]; return '<td class="nowrap' + cls + '" title="' + id((same ? 'Fissa: è nel nome. Per cambiarla duplica il pawn.' : 'Fissa. In Unreal è diversa da quella del nome.')) + '">' + neBadge(e) + '</td>'; };
   const cell = (e, f, i) => {
     const cls = first.has(i) ? ' qe-first' : '', info = neInfo(e.id), o = NE.originals[e.id] || {};
     if(f.key === 'Faction' && neNameFaction(e.id, NE.factions)) return fixed(e, f, cls);
-    const extra = f.key === 'LootRule' && o.LootRule === e.LootRule ? info.Loot : f.key === 'Faction' ? info.Hostility : '';
+    if(f.key === 'Faction') return neCell(f, e[f.key], cls, 'data-k="Faction"').replace(/>[^>]*$/, () => '>' + neBadge(e)) + '</td>';
+    if(f.attacks) return '<td class="qe-small' + cls + '">' + (e[f.key].length ? e[f.key].map(a => id(neAttackName(a))).join('<br>') + ' <button class="btn ghost small" data-ne="abilities" style="padding:0 5px;font-size:10px" title="Apri questi attacchi in Abilities">&#8599;</button>' : '—') + '</td>';
+    const extra = f.key === 'LootRule' && o.LootRule === e.LootRule ? info.Loot : '';
     return neCell(f, e[f.key], cls, 'data-k="' + f.key + '"', extra) + (f.key === 'MainWeapon' && e.MainWeapon !== 'None' ? ' <button class="btn ghost small" data-ne="weapon" style="padding:0 5px;font-size:10px" title="Apri i dati di quest\'arma in Weapons">&#8599;</button>' : '') + '</td>';
   };
   const about = e => { const x = neInfo(e.id); return [x.Size && 'Dimensioni ' + x.Size + ' m', x.Muzzles && x.Muzzles + ' punti di sparo'].filter(Boolean).join(' · '); };
   return '<h3 class="qe-h">' + neKindName(kind, true) + ' <span class="qe-dim">' + rows.length + '</span></h3><div class="table-shell"><div class="table-scroll"><table class="qe-table ne-table"><thead><tr class="qe-over"><th></th>' + groups.map(g => '<th colspan="' + g.n + '" class="qe-first">' + (g.n > 1 ? escapeHtml(g.name) : neHeadHtml(g.name)) + '</th>').join('') + (threat ? '<th class="qe-first">Calcolata' + at + '</th>' : '') + '<th class="qe-first">Sostituisce</th><th></th></tr><tr>'
-    + th('id', 'ID') + F.map((f, i) => th(f.key, f.label, first.has(i) ? 'qe-first' : '')).join('') + (threat ? th('threatIndex', 'Minaccia', 'qe-first') : '') + '<th class="qe-first">' + neHeadHtml('Dove si trova') + '</th><th></th></tr></thead><tbody>'
+    + th('id', 'ID') + F.map((f, i) => th(f.key, f.attacks ? 'Tipo' : f.label, first.has(i) ? 'qe-first' : '')).join('') + (threat ? th('threatIndex', 'Minaccia', 'qe-first') : '') + '<th class="qe-first">' + neHeadHtml('Dove si trova') + '</th><th></th></tr></thead><tbody>'
     + rows.map(e => '<tr data-ne-row="' + id(e.id) + '"><td class="nowrap" title="' + id(about(e)) + '"><strong>' + id(e.id) + '</strong>' + ' <button class="btn ghost small" data-ne="revert" style="padding:2px 6px;font-size:10px' + (neDirty(e) ? '' : ';visibility:hidden') + '" title="Ripristina i valori originali">↺</button>' + '</td>' + F.map((f, i) => cell(e, f, i)).join('')
       + (threat ? '<td class="num-cell qe-first" title="Vita totale ' + qeNum(e.ehp) + ' · danni al secondo ' + qeNum(e.dps) + '" style="color:var(--accent);font-weight:600">' + qeNum(e.threatIndex) + '</td>' : '') + '<td class="qe-first ne-where">' + neWhere(e) + '</td>'
       + '<td class="nowrap"><button class="btn ghost small" data-ne="copy" title="Crea un nuovo pawn con questi valori">Duplica</button>' + (NE.seeded.includes(e.id) ? '' : ' <button class="btn ghost small" data-ne="delete" title="Elimina">&#128465;</button>') + '</td></tr>').join('') + '</tbody></table></div></div>';
-}
-// Attacchi speciali delle creature: una riga per attacco.
-function neAttacksTable(rows){
-  const list = rows.flatMap(e => (e.SpecialAttacks || []).map((a, n) => ({ e, a, n }))); if(!list.length) return '';
-  return '<h3 class="qe-h">Attacchi speciali delle creature</h3><div class="table-shell" style="max-width:900px"><div class="table-scroll"><table class="qe-table ne-table"><thead><tr><th>Pawn</th>' + NE.attackFields.map(f => '<th title="' + escapeHtml(f.help || '') + '">' + neHeadHtml(f.label) + '</th>').join('') + '</tr></thead><tbody>'
-    + list.map(({ e, a, n }) => '<tr data-ne-row="' + escapeHtml(e.id) + '" data-attack="' + n + '"><td class="nowrap"><strong>' + escapeHtml(e.id) + '</strong></td>' + NE.attackFields.map(f => neCell(f, a[f.key], '', 'data-k="' + f.key + '"') + '</td>').join('') + '</tr>').join('') + '</tbody></table></div></div>';
 }
 function renderNewEnemies(){
   const root = document.getElementById('panel-newenemies'), rows = neRows(), charted = rows.filter(e => e.threatIndex !== null), kinds = Object.keys(NE.kinds);
@@ -134,15 +147,15 @@ function renderNewEnemies(){
     + '<div class="toolbar">' + qeSearch('neSearch', 'Cerca nome, fazione, arma o stile&hellip;', neUi.search)
     + '<select class="selbox" data-ne-kind title="Tipo di pawn">' + qeOpts([['', 'Tutti i pawn'], ...kinds.map(k => [k, neKindName(k, true)])], neUi.kind) + '</select>'
     + '<select class="selbox" data-ne-level title="Difficoltà del gioco usata per minaccia e grafici">' + qeOpts(NE_LEVELS.map((l, i) => [i, 'Difficoltà: ' + l[0]]), neUi.level) + '</select><button class="btn primary" data-ne="new">+ Nuovo pawn</button>'
-    + '<span class="qe-dim">Il Nome è quello visibile in gioco. Nell\'ID il numero indica la classe: 0xx leggere, 1xx medie, 2xx pesanti. Clicca una cella per modificarla; — = il pawn non usa quel valore.</span>' + NE_LOCAL + '</div>'
+    + '<span class="qe-dim">Il Nome è quello visibile in gioco. Nell\'ID lettera e numero indicano la classe: A01-A39 leggere, B40-B69 medie, C70-C99 pesanti. Clicca una cella per modificarla; — = il pawn non usa quel valore.</span>' + NE_LOCAL + '</div>'
     + neFormHtml()
-    + '<div class="chart-card"><div class="chart-head"><div class="chart-title">Indice di minaccia<span class="sub">&nbsp;&middot; &radic;(vita totale &times; danni al secondo), difficoltà ' + level + '. I fantasmi mancano: tolgono anima, non vita</span></div></div><div class="chart-legend" id="neClassLegend"></div><div class="chart-scroll"><svg id="neThreatChart"></svg></div></div>'
-    + '<div class="chart-card"><div class="chart-head"><div class="chart-title">Sopravvivenza vs potenza di fuoco<span class="sub">&nbsp;&middot; EHP = vita totale (integrit&agrave; + scudo), DPS = danni al secondo, scala logaritmica, difficoltà ' + level + '</span></div></div><div class="chart-scroll"><svg id="neScatterChart"></svg></div></div>'
-    + (kinds.map(k => { const r = rows.filter(e => neKind(e.id) === k); return !r.length ? '' : neTable(k, r) + (k === 'CR' ? neAttacksTable(r) : ''); }).join('') || '<div class="qe-note">Nessun pawn trovato.</div>'));
+    + '<div class="chart-row"><div class="chart-card"><div class="chart-head"><div class="chart-title">Indice di minaccia<span class="sub">&nbsp;&middot; &radic;(vita totale &times; danni al secondo), difficoltà ' + level + '. I fantasmi mancano: tolgono anima, non vita</span></div></div><div class="chart-legend" id="neClassLegend"></div><div class="chart-scroll"><svg id="neThreatChart"></svg></div></div>'
+    + '<div class="chart-card"><div class="chart-head"><div class="chart-title">Sopravvivenza vs potenza di fuoco<span class="sub">&nbsp;&middot; EHP = vita totale (integrit&agrave; + scudo), DPS = danni al secondo, scala logaritmica, difficoltà ' + level + '</span></div></div><div class="chart-legend" id="neAreaLegend"><span class="qe-dim" style="font-size:11px">Difficoltà del pawn, per indice di minaccia:</span>' + NE_AREAS.map((a, i) => '<div class="lg-item"><span class="lg-sw" style="background:' + a[2] + '"></span>' + a[0] + ' (' + neAreaRange(i) + ')</div>').join('') + '</div><div class="chart-scroll"><svg id="neScatterChart"></svg></div></div></div>'
+    + (kinds.map(k => { const r = rows.filter(e => neKind(e.id) === k); return !r.length ? '' : neTable(k, r); }).join('') || '<div class="qe-note">Nessun pawn trovato.</div>'));
   renderEnemyThreatChart(charted, 'neThreatChart', 'neClassLegend');
-  renderEnemyScatterChart(charted, 'neScatterChart');
+  renderEnemyScatterChart(charted, 'neScatterChart', NE_AREAS);
 }
-function neRenderPage(page){ if(page === 'projdamage') renderProjectileDamage(); else if(page === 'nestyles') renderCombatStyles(); else if(page === 'neweapons') renderNewWeapons(); else if(page === 'newenemies') renderNewEnemies(); else return false; return true; }
+function neRenderPage(page){ if(page === 'nefactions') renderFactions(); else if(page === 'neabilities') renderAbilities(); else if(page === 'projdamage') renderProjectileDamage(); else if(page === 'nestyles') renderCombatStyles(); else if(page === 'neweapons') renderNewWeapons(); else if(page === 'newenemies') renderNewEnemies(); else return false; return true; }
 
 /* ---- New Enemies › Danno proiettili (sola lettura): quanto vale un colpo su ogni tipo di bersaglio ---- */
 const PD_TARGETS = [['SHIELD', 'Scudo'], ['HULL', 'Scafo'], ['ORGANIC', 'Creature'], ['GHOST', 'Fantasmi']];
@@ -211,7 +224,7 @@ function pdDpsCell(dps, mult){
 function pdBodies(q){
   const rows = PD.bodies.filter(b => !q || (b.id + ' ' + pdBodyName(b.body)).toLowerCase().includes(q)); if(!rows.length) return '';
   return '<h3 class="qe-h">Tipo di corpo delle creature</h3><div class="qe-dim" style="margin-bottom:8px">Dice quale colonna usare quando si colpisce il corpo. Misurato in gioco il 30/12/2026. I raider nuovi hanno tutti corpo Scafo. I fantasmi originali contano come Scafo; quelli nuovi (GH_) usano la colonna Fantasmi. Non misurati: Whale, Snake, Jellyfish e navi capitali.</div>'
-    + '<div class="table-shell" style="max-width:520px"><div class="table-scroll"><table class="qe-table"><thead><tr><th>Creatura</th><th class="qe-first">Colonna dei danni</th></tr></thead><tbody>' + rows.map(b => '<tr><td><strong>' + escapeHtml(b.id.replace(/_/g, ' ')) + '</strong></td><td class="qe-first">' + pdBodyName(b.body) + '</td></tr>').join('') + '</tbody></table></div></div>';
+    + '<div class="table-shell" style="width:fit-content;min-width:min(520px,100%);max-width:100%"><div class="table-scroll"><table class="qe-table"><thead><tr><th>Creatura</th><th class="qe-first">Colonna dei danni</th></tr></thead><tbody>' + rows.map(b => '<tr><td><strong>' + escapeHtml(b.id.replace(/_/g, ' ')) + '</strong></td><td class="qe-first">' + pdBodyName(b.body) + '</td></tr>').join('') + '</tbody></table></div></div>';
 }
 function pdBodyName(b){ return (PD_TARGETS.find(t => t[0] === b) || ['', b])[1]; }
 
@@ -240,6 +253,62 @@ function renderNewWeapons(){
       + (rows.map(r => '<tr><td class="nowrap"><strong>' + escapeHtml(r.id) + '</strong></td>' + d.fields.map(f => nsCell(r[f.key], f)).join('') + PD_TARGETS.map(t => pdCell(dmg(r)[t[0]])).join('')
         + '<td class="qe-first ne-where">' + (NE.items.filter(e => neWeaponsOf(e).includes(r.id)).map(e => escapeHtml(neLabel(e))).join(', ') || '—') + '</td></tr>').join('')
         || '<tr class="empty-row"><td colspan="' + (d.fields.length + 6) + '">Nessuna arma trovata.</td></tr>') + '</tbody></table></div></div>'));
+}
+
+/* ---- New Enemies › Abilities: attacchi speciali delle creature (SpecialAttacks), una riga per attacco, modificabili ---- */
+let naUi = { search: '' };
+function neAttackName(a){ const f = NE.attackFields.find(x => x.key === 'Type'); return (f && f.names[a.Type]) || a.Type; }
+function renderAbilities(){
+  const root = document.getElementById('panel-neabilities'), q = naUi.search.trim().toLowerCase(), F = NE.attackFields, groups = [], id = escapeHtml;
+  F.forEach((f, i) => { const g = groups[groups.length - 1]; if(g && g.name === f.group) g.n++; else groups.push({ name: f.group, n: 1, at: i }); });
+  const first = new Set(groups.map(g => g.at)), all = NE.items.flatMap(e => (e.SpecialAttacks || []).map((a, n) => ({ e, a, n }))).sort((x, y) => x.e.id.localeCompare(y.e.id) || x.n - y.n);
+  const rows = all.filter(({ e, a }) => !q || [e.id, e.Name, neAttackName(a)].some(v => String(v || '').toLowerCase().includes(q)));
+  const changed = e => !!NE.originals[e.id] && !csSame(e.SpecialAttacks, NE.originals[e.id].SpecialAttacks);
+  qeKeepFocus(root, '<div class="toolbar">' + qeSearch('naSearch', 'Cerca creatura o attacco&hellip;', naUi.search)
+    + '<span class="qe-dim">Una riga per ogni attacco speciale di una creatura. Clicca una cella per modificarla; — = l\'attacco non usa quel valore. Contano nella Minaccia in Pawns.</span>' + NE_LOCAL + '</div>'
+    + '<div class="table-shell" style="width:fit-content;max-width:100%"><div class="table-scroll"><table class="qe-table ne-table"><thead><tr class="qe-over"><th></th>' + groups.map(g => '<th colspan="' + g.n + '" class="qe-first">' + (g.n > 1 ? id(g.name) : '') + '</th>').join('') + '<th colspan="2" class="qe-first">Calcolata</th></tr><tr><th>Creatura</th>'
+    + F.map((f, i) => '<th class="' + (first.has(i) ? 'qe-first' : '') + '" title="' + id(f.help || '') + '">' + neHeadHtml(f.label) + '</th>').join('') + '<th class="qe-first" title="Danno diviso l\'intervallo; per il raggio danno × 5 × durata. Stima, non misurata in gioco">' + neHeadHtml('Danni al secondo') + '</th><th title="Indice di minaccia della creatura a difficoltà Normale, con tutti i suoi attacchi">' + neHeadHtml('Minaccia creatura') + '</th></tr></thead><tbody>'
+    + (rows.map(({ e, a, n }) => '<tr data-ne-row="' + id(e.id) + '" data-attack="' + n + '"><td class="nowrap" title="' + id(e.Name || '') + '"><strong>' + id(e.id) + '</strong> <button class="btn ghost small" data-na="pawn" style="padding:0 5px;font-size:10px" title="Apri questa creatura in Pawns">&#8599;</button> <button class="btn ghost small" data-na="revert" style="padding:2px 6px;font-size:10px' + (changed(e) ? '' : ';visibility:hidden') + '" title="Ripristina gli attacchi originali di questa creatura">↺</button></td>'
+      + F.map((f, i) => neCell(f, a[f.key], first.has(i) ? ' qe-first' : '', 'data-k="' + f.key + '"') + '</td>').join('') + '<td class="num-cell qe-first">' + qeNum(neAttackDps(a)) + '</td><td class="num-cell" style="color:var(--accent);font-weight:600">' + qeNum(neStats(e, 1, neInfo(e.id).Muzzles || 1).threatIndex) + '</td></tr>').join('')
+      || '<tr class="empty-row"><td colspan="' + (F.length + 3) + '">Nessun attacco trovato.</td></tr>') + '</tbody></table></div></div>');
+}
+
+/* ---- New Enemies › Fazioni: nome, colore e icona di ogni fazione, usati in Pawns e nei grafici ---- */
+let FA = { items: [], originals: {} };
+const FA_HOSTILE = { always: 'Sempre', rival: 'Solo se il giocatore ha scelto l\'altra fazione', never: 'No, all\'inizio il giocatore è dell\'Impero', undecided: 'No, regola non ancora decisa in Unreal' };
+function faDirty(f){ return !csSame(f, FA.originals[f.id]); }
+// Icona: sagoma riempita con il colore della fazione, oppure l'immagine com'è se non ha trasparenza; senza icona, l'iniziale su un tondo.
+function faIcon(f, size){
+  const box = 'display:inline-block;flex:none;vertical-align:-2px;width:' + size + 'px;height:' + size + 'px;';
+  if(!f.Icon) return '<span aria-hidden="true" style="' + box + 'border-radius:50%;background:' + f.Color + ';color:' + hgContrast(f.Color) + ';font:700 ' + Math.round(size * .62) + 'px/' + size + 'px sans-serif;text-align:center">' + escapeHtml(f.Name[0].toUpperCase()) + '</span>';
+  return '<span aria-hidden="true" style="' + box + (f.IconTint ? 'background:' + f.Color + ';-webkit-mask:url(' + f.Icon + ') center/contain no-repeat;mask:url(' + f.Icon + ') center/contain no-repeat' : 'background:url(' + f.Icon + ') center/contain no-repeat') + '"></span>';
+}
+function neBadge(e){ const f = faGet(neGroup(e)); if(!f) return '<span class="qe-dim">' + escapeHtml(neFaction(e.Faction)) + '</span>'; const own = neFaction(e.Faction); return '<span class="nowrap" title="' + escapeHtml('Ostile al giocatore: ' + FA_HOSTILE[f.hostile]) + '">' + faIcon(f, 15) + ' <span style="font-weight:600">' + escapeHtml(f.Name) + '</span></span>' + (own !== f.Name ? '<br><span class="qe-dim">' + escapeHtml(own) + '</span>' : ''); }
+function renderFactions(){
+  const root = document.getElementById('panel-nefactions');
+  qeKeepFocus(root, '<div class="toolbar"><span class="qe-dim">Colore e icona si vedono in Pawns e nei suoi grafici. Clicca nome o colore per cambiarli. Creature e fantasmi non hanno fazione: attaccano sempre.</span>' + NE_LOCAL + '</div>'
+    + '<div class="table-shell" style="width:fit-content;max-width:100%"><div class="table-scroll"><table class="qe-table ne-table"><thead><tr><th>Fazione</th><th>Colore</th><th>Icona</th><th class="qe-first">Ostile al giocatore</th><th class="qe-first">Nell\'ID</th><th>In Unreal</th><th class="qe-first">Pawn</th><th></th></tr></thead><tbody>'
+    + FA.items.map(f => '<tr data-fa="' + f.id + '"><td class="editable-cell nowrap" title="Nome mostrato nell\'app"><strong>' + escapeHtml(f.Name) + '</strong></td><td><input type="color" value="' + f.Color + '" title="Colore di ' + escapeHtml(f.Name) + '" aria-label="Colore di ' + escapeHtml(f.Name) + '" style="width:38px;height:24px;padding:0;border:1px solid var(--border);border-radius:5px;background:none;cursor:pointer"> <span class="mono qe-dim">' + f.Color + '</span></td>'
+      + '<td class="nowrap">' + faIcon(f, 26) + ' <button class="btn ghost small" data-fa-do="pick" title="Scegli un\'immagine: con lo sfondo trasparente prende il colore della fazione">' + (f.Icon ? 'Cambia' : 'Aggiungi') + '</button>' + (f.Icon ? ' <button class="btn ghost small" data-fa-do="clear" title="Togli l\'icona">Togli</button>' : '') + '<input type="file" accept="image/*" hidden></td>'
+      + '<td class="qe-first">' + FA_HOSTILE[f.hostile] + '</td><td class="qe-first mono nowrap">RD_' + f.id + '_A10</td><td class="mono nowrap">' + f.unreal.replace('FACTION_', '') + '</td><td class="qe-first num-cell">' + (NE.items.filter(e => neGroup(e) === f.id).length || '—') + '</td>'
+      + '<td><button class="btn ghost small" data-fa-do="revert" style="padding:2px 6px;font-size:10px' + (faDirty(f) ? '' : ';visibility:hidden') + '" title="Ripristina i valori originali">↺</button></td></tr>').join('') + '</tbody></table></div></div>');
+}
+async function faSend(url, method, body){
+  try{
+    const res = await apiFetch('/api/factions/' + url, { method, headers: { 'Content-Type': 'application/json' }, body: body ? JSON.stringify(body) : undefined }), d = await res.json();
+    if(res.ok) FA = d; else showToast('Modifica non riuscita: ' + (d.error || 'errore del server'));
+  }catch(err){ showToast('Impossibile salvare la modifica'); }
+  renderFactions(); renderDirtyPill();
+}
+// L'immagine scelta diventa un PNG di al massimo 96 pixel; con trasparenza vale come sagoma da colorare.
+async function faUpload(id, file){
+  try{
+    const url = URL.createObjectURL(file), img = new Image(); await new Promise((ok, no) => { img.onload = ok; img.onerror = no; img.src = url; });
+    const w = img.naturalWidth || 96, h = img.naturalHeight || 96, k = 96 / Math.max(w, h), c = document.createElement('canvas'); c.width = c.height = 96;
+    const x = c.getContext('2d'), dw = w * k, dh = h * k, dx = (96 - dw) / 2, dy = (96 - dh) / 2; x.drawImage(img, dx, dy, dw, dh); URL.revokeObjectURL(url);
+    const px = x.getImageData(Math.ceil(dx), Math.ceil(dy), Math.max(1, Math.floor(dw) - 1), Math.max(1, Math.floor(dh) - 1)).data; let clear = false; for(let i = 3; i < px.length; i += 4) if(px[i] < 128){ clear = true; break; }
+    await faSend(id, 'PUT', { fields: { Icon: c.toDataURL('image/png'), IconTint: clear } });
+  }catch(err){ showToast('Immagine non leggibile'); renderFactions(); }
 }
 
 /* ---- New Enemies › Combat Styles: numeri di ogni stile, valori comuni a tutti i pawn e stile di ogni pawn ---- */
@@ -294,7 +363,7 @@ async function neSend(url, method, body){
     const res = await apiFetch('/api/new-enemies' + url, { method, headers: { 'Content-Type': 'application/json' }, body: body ? JSON.stringify(body) : undefined }), d = await res.json();
     if(res.ok){ NE = d; ok = true; } else showToast('Modifica non riuscita: ' + (d.error || 'errore del server'));
   }catch(err){ showToast('Impossibile salvare la modifica'); }
-  if(activeSection === 'nestyles') renderCombatStyles(); else renderNewEnemies(); renderDirtyPill(); return ok;
+  neRenderPage(activeSection); renderDirtyPill(); return ok;
 }
 function neEditText(td, value, max, save){
   if(td.querySelector('input')) return;
@@ -307,7 +376,7 @@ function neEdit(td, id, f, attack){
   const e = NE.items.find(x => x.id === id), was0 = attack === undefined ? e[f.key] : e.SpecialAttacks[attack][f.key];
   const save = v => neSend('/' + encodeURIComponent(id), 'PUT', { fields: attack === undefined ? { [f.key]: v } : { SpecialAttacks: e.SpecialAttacks.map((a, i) => i === attack ? { ...a, [f.key]: v } : a) } });
   if(f.text) return neEditText(td, e[f.key], f.max, save);
-  if(f.pair) return neEditPair(td, was0, save, renderNewEnemies);
+  if(f.pair) return neEditPair(td, was0, save, () => neRenderPage(activeSection));
   if(!f.options && !f.bool) return qeEditCell(td, was0, save, f.nullable);
   const opts = f.bool ? [['true', 'sì'], ['false', 'no']] : f.options.map(o => [o, f.names ? f.names[o] : neFaction(o)]), was = String(was0);
   if(td.querySelector('select')) return;
@@ -318,9 +387,11 @@ function neEdit(td, id, f, attack){
 async function neAction(a, id){
   if(a === 'new' || a === 'copy') neOpenForm(id);
   else if(a === 'weapon') { nsUi.search = NE.items.find(e => e.id === id).MainWeapon; activeSection = 'neweapons'; renderAll(); }
+  else if(a === 'abilities'){ naUi.search = id; activeSection = 'neabilities'; renderAll(); }
   else if(a === 'cancel'){ neUi.form = null; renderNewEnemies(); }
   else if(a === 'create'){
     const f = neUi.form, name = neFormName(f); if(!name) return showToast('Manca il nome');
+    if(f.kind !== 'unique' && !neNumberOk(f.num)) return showToast('Lettera e numero non vanno insieme: A01-A39 leggere, B40-B69 medie, C70-C99 pesanti');
     if(await neSend('', 'POST', f.from ? { id: name, from: f.from } : { id: name })){ neUi.form = null; renderNewEnemies(); showToast('Aggiunto ' + name); }
   } else if(a === 'revert') neSend('/' + encodeURIComponent(id) + '/revert', 'POST');
   else if(a === 'delete' && confirm('Eliminare ' + id + ' dai pawn?')) neSend('/' + encodeURIComponent(id), 'DELETE');
@@ -329,6 +400,24 @@ function neInit(){
   const p = document.getElementById('panel-newenemies');
   document.getElementById('panel-projdamage').addEventListener('input', e => { if(e.target.id === 'pdSearch'){ pdUi.search = e.target.value; renderProjectileDamage(); } });
   document.getElementById('panel-neweapons').addEventListener('input', e => { if(e.target.id === 'nsSearch'){ nsUi.search = e.target.value; renderNewWeapons(); } });
+  const fa = document.getElementById('panel-nefactions');
+  fa.addEventListener('change', e => { const row = e.target.closest('[data-fa]'); if(!row) return;
+    if(e.target.type === 'color') faSend(row.dataset.fa, 'PUT', { fields: { Color: e.target.value } });
+    else if(e.target.type === 'file' && e.target.files[0]) faUpload(row.dataset.fa, e.target.files[0]); });
+  fa.addEventListener('click', e => { const row = e.target.closest('[data-fa]'), b = e.target.closest('[data-fa-do]'), td = e.target.closest('td.editable-cell'); if(!row) return; const id = row.dataset.fa;
+    if(b && b.dataset.faDo === 'revert') faSend(id + '/revert', 'POST');
+    else if(b && b.dataset.faDo === 'clear') faSend(id, 'PUT', { fields: { Icon: '' } });
+    else if(b) row.querySelector('input[type=file]').click();
+    else if(td && !e.target.closest('input')) neEditText(td, faGet(id).Name, 40, v => v ? faSend(id, 'PUT', { fields: { Name: v } }) : renderFactions()); });
+  const ab = document.getElementById('panel-neabilities');
+  ab.addEventListener('input', e => { if(e.target.id === 'naSearch'){ naUi.search = e.target.value; renderAbilities(); } });
+  ab.addEventListener('click', e => {
+    const row = e.target.closest('[data-ne-row]'), b = e.target.closest('[data-na]'), td = e.target.closest('td.editable-cell'); if(!row) return;
+    const id = row.dataset.neRow;
+    if(b && b.dataset.na === 'revert') neSend('/' + encodeURIComponent(id), 'PUT', { fields: { SpecialAttacks: NE.originals[id].SpecialAttacks } });
+    else if(b){ neUi.search = id; neUi.kind = ''; activeSection = 'newenemies'; renderAll(); }
+    else if(td && !e.target.closest('input,select')) neEdit(td, id, NE.attackFields.find(f => f.key === td.dataset.k), Number(row.dataset.attack));
+  });
   document.getElementById('panel-nestyles').addEventListener('click', e => {
     const r = e.target.closest('[data-cs-revert]'), td = e.target.closest('td.editable-cell');
     if(r) csSend(r.dataset.csRevert + '/revert', 'POST');
@@ -337,14 +426,14 @@ function neInit(){
   });
   p.addEventListener('input', e => {
     const k = e.target.dataset.nf;
-    if(k && neUi.form){ neUi.form[k] = e.target.value; if(k === 'kind') neUi.form.who = e.target.value === 'raider' ? 'Iron' : ''; if(k !== 'num') neFormNumber(neUi.form); else if(/^[012]\d\d$/.test(e.target.value)) neUi.form.cls = e.target.value[0]; renderNewEnemies(); return; }
+    if(k && neUi.form){ neUi.form[k] = e.target.value; if(k === 'kind') neUi.form.who = e.target.value === 'raider' ? 'Iron' : ''; if(k !== 'num') neFormNumber(neUi.form); else { neUi.form.num = e.target.value.toUpperCase(); if(/^[ABC]/.test(neUi.form.num)) neUi.form.cls = neUi.form.num[0]; } renderNewEnemies(); return; }
     if(e.target.id === 'neSearch'){ neUi.search = e.target.value; renderNewEnemies(); } });
   p.addEventListener('change', e => { if(e.target.hasAttribute('data-ne-level')){ neUi.level = Number(e.target.value); renderNewEnemies(); } if(e.target.hasAttribute('data-ne-kind')){ neUi.kind = e.target.value; renderNewEnemies(); } });
   p.addEventListener('click', e => {
     const row = e.target.closest('[data-ne-row]'), id = row && row.dataset.neRow, b = e.target.closest('[data-ne]'), s = e.target.closest('[data-ne-sort]'), td = e.target.closest('td.editable-cell');
     if(b) neAction(b.dataset.ne, id);
     else if(s){ const k = s.dataset.neSort; if(neUi.sortKey === k) neUi.sortDir *= -1; else { neUi.sortKey = k; neUi.sortDir = k === 'id' ? 1 : -1; } renderNewEnemies(); }
-    else if(td && !e.target.closest('input,select')) { const n = row.dataset.attack; if(n === undefined) neEdit(td, id, neField(id, td.dataset.k)); else neEdit(td, id, NE.attackFields.find(f => f.key === td.dataset.k), Number(n)); }
+    else if(td && !e.target.closest('input,select')) neEdit(td, id, neField(id, td.dataset.k));
   });
 }
-if(typeof module !== 'undefined') module.exports = { neStats, neKind, neWeaponClass, neNextNumber, neFormName, neHead, pdEffect, pdUsers, pdDps, pdMismatch, nsText, csPair, neWeaponsOf, neLabel };
+if(typeof module !== 'undefined') module.exports = { neNumberOk, NE_AREAS, neArea, neAttackDps, neStats, neKind, neWeaponClass, neNextNumber, neFormName, neHead, pdEffect, pdUsers, pdDps, pdMismatch, nsText, csPair, neWeaponsOf, neLabel };

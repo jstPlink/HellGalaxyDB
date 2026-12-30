@@ -172,6 +172,16 @@ Sul PC dove lavori con l'Editor Unreal: nell'app clic su **"Agente: non connesso
 - **Controlli**: segnala valori fuori elenco, chiavi mancanti e righe orfane (sola lettura).
 - Gli indirizzi dei fogli Google sono già nell'app (`scripts/sheets_defaults.json`): "Scarica dal foglio" funziona anche sul NAS.
 
+## Novità v0.2.27 (2026-12-30)
+
+- **Abilities**: nuova pagina in New Enemies, accanto a Weapons, con gli attacchi speciali delle creature. Una riga per attacco, celle modificabili. In Pawns resta il tipo di attacco, con un pulsante che apre la pagina.
+- **Grafici affiancati** quando c'è spazio per intero, altrimenti uno sotto l'altro (Pawns, Enemies, Quest).
+- **Aree di difficoltà** colorate nel grafico "Sopravvivenza vs potenza di fuoco" di Pawns: Bassa, Media, Alta, Estrema.
+- **Pawns**: tolta la colonna "Sempre ostile al giocatore", l'ostilità si legge dalla fazione. I quattro E-Was sono un gruppo a parte, di fazione Enemy; Shara è Iron. Creature e fantasmi non hanno fazione.
+- **Fazioni**: nuova pagina in New Enemies con nome, colore e icona di ogni fazione, modificabili, e quando è ostile. Pawns e i suoi grafici usano quei colori e quelle icone. General Enemy si chiama ora Enemy.
+- **Nuovi ID**: lettera e numero indicano la classe, A01-A39 leggere, B40-B69 medie, C70-C99 pesanti (`RD_Iron_110` è ora `RD_Iron_B40`). Le modifiche salvate restano.
+- La tabella degli attacchi speciali non ha più la barra di scorrimento quando c'è posto.
+
 ## Novità v0.2.26 (2026-12-30)
 
 - **Danno proiettili**: per ogni proiettile si vedono anche velocità, durata, moduli del giocatore e armi dei pawn che lo usano.
