@@ -1,0 +1,306 @@
+{
+ "asset": "/Game/2_LOGIC/Difficulty/DA_DifficultyConfig",
+ "class": "CPP_DA_DifficultyConfig",
+ "console": "HG_Difficulty (0 Easy, 1 Normal, 2 Hard)",
+ "note": "normal null = resta il valore proprio del nemico o della torretta; Normale non ha campi nel gioco",
+ "parameters": [
+  {
+   "group": "Enemies",
+   "key": "IntegrityMultiplier",
+   "label": "Scafo dei nemici",
+   "mode": "multiply",
+   "easy": 0.5,
+   "normal": 1,
+   "hard": 3,
+   "appliesTo": "Tutti i nemici, originali e nuovi",
+   "effect": "Scafo dei nemici, applicato alla nascita. Cambiare difficoltà vale per i nemici creati dopo.",
+   "usedBy": [
+    "/Game/2_LOGIC/NPCParameters/BPC_NPC_ShipInitializer",
+    "HsEnemyBase.cpp InitialiseLife"
+   ],
+   "status": "yes",
+   "harderWhen": "up"
+  },
+  {
+   "group": "Enemies",
+   "key": "ShieldMultiplier",
+   "label": "Scudo dei nemici",
+   "mode": "multiply",
+   "easy": 0.25,
+   "normal": 1,
+   "hard": 2,
+   "appliesTo": "Tutti i nemici, originali e nuovi",
+   "effect": "Scudo dei nemici, applicato alla nascita.",
+   "usedBy": [
+    "/Game/2_LOGIC/NPCParameters/BPC_NPC_ShipInitializer",
+    "HsEnemyBase.cpp InitialiseLife"
+   ],
+   "status": "yes",
+   "harderWhen": "up"
+  },
+  {
+   "group": "Enemies",
+   "key": "DamageMultiplier",
+   "label": "Danno dei nemici",
+   "mode": "multiply",
+   "easy": 1,
+   "normal": 1,
+   "hard": 1,
+   "appliesTo": "Solo nemici originali: i nuovi non lo leggono",
+   "effect": "Danno minimo e massimo delle armi dei nemici.",
+   "usedBy": [
+    "/Game/2_LOGIC/NPCParameters/BPC_NPC_ShipInitializer"
+   ],
+   "status": "partial",
+   "harderWhen": "up"
+  },
+  {
+   "group": "Enemies",
+   "key": "WeaponDeviationAmplitudeOverride",
+   "label": "Precisione dei nemici",
+   "mode": "override",
+   "easy": 0.65,
+   "normal": null,
+   "hard": 0.85,
+   "appliesTo": "Solo nemici originali: i nuovi tengono la propria precisione",
+   "effect": "Prende il posto della precisione del nemico: 100% spara sempre al centro della mira. In Unreal il nome parla di deviazione, ma il valore è usato come precisione.",
+   "usedBy": [
+    "/Game/2_LOGIC/NPCParameters/BPC_NPC_ShipInitializer"
+   ],
+   "status": "partial",
+   "harderWhen": "up"
+  },
+  {
+   "group": "Enemies",
+   "key": "AbilityCooldownMultiplier",
+   "label": "Attesa tra le abilità",
+   "mode": "multiply",
+   "easy": 1,
+   "normal": 1,
+   "hard": 1,
+   "appliesTo": "Nessun file del gioco lo legge",
+   "effect": "Attesa tra un'abilità e l'altra delle creature.",
+   "usedBy": [],
+   "status": "no",
+   "harderWhen": "down"
+  },
+  {
+   "group": "Enemies",
+   "key": "AbilityActivationChanceMultiplier",
+   "label": "Probabilità di usare le abilità",
+   "mode": "multiply",
+   "easy": 1,
+   "normal": 1,
+   "hard": 1,
+   "appliesTo": "Nessun file del gioco lo legge",
+   "effect": "Probabilità che una creatura usi un'abilità.",
+   "usedBy": [],
+   "status": "no",
+   "harderWhen": "up"
+  },
+  {
+   "group": "Turrets",
+   "key": "IntegrityMultiplier",
+   "label": "Scafo delle torrette",
+   "mode": "multiply",
+   "easy": 0.5,
+   "normal": 1,
+   "hard": 3,
+   "appliesTo": "Nessun file del gioco lo legge",
+   "effect": "Scafo delle torrette.",
+   "usedBy": [],
+   "status": "no",
+   "harderWhen": "up"
+  },
+  {
+   "group": "Turrets",
+   "key": "WeaponDeviationAmplitudeOverride",
+   "label": "Precisione delle torrette",
+   "mode": "override",
+   "easy": 0.65,
+   "normal": null,
+   "hard": 0.8,
+   "appliesTo": "Nessun file del gioco lo legge",
+   "effect": "Prenderebbe il posto della precisione della torretta.",
+   "usedBy": [],
+   "status": "no",
+   "harderWhen": "up"
+  },
+  {
+   "group": "Turrets",
+   "key": "DamageMultiplier",
+   "label": "Danno delle torrette",
+   "mode": "multiply",
+   "easy": 1,
+   "normal": 1,
+   "hard": 1,
+   "appliesTo": "Nessun file del gioco lo legge",
+   "effect": "Danno delle torrette.",
+   "usedBy": [],
+   "status": "no",
+   "harderWhen": "up"
+  },
+  {
+   "group": "Player",
+   "key": "BoostCostMultiplier",
+   "label": "Consumo del boost",
+   "mode": "multiply",
+   "easy": 0.65,
+   "normal": 1,
+   "hard": 0.8,
+   "appliesTo": "Nave del giocatore",
+   "effect": "Carica consumata dal boost ogni secondo: più è basso, più il boost dura.",
+   "usedBy": [
+    "/Game/2_LOGIC/Ship/BP/Modularity/Items/SML_SI_BoosterCharge"
+   ],
+   "status": "yes",
+   "harderWhen": "up"
+  },
+  {
+   "group": "Player",
+   "key": "HeatGeneratedMultiplier",
+   "label": "Calore delle armi",
+   "mode": "multiply",
+   "easy": 0.45,
+   "normal": 1,
+   "hard": 0.85,
+   "appliesTo": "Nave del giocatore",
+   "effect": "Calore prodotto dalle armi: più è basso, più si spara prima del surriscaldamento.",
+   "usedBy": [
+    "/Game/2_LOGIC/Ship/BP/Modularity/Items/SML_SI_Heatsink"
+   ],
+   "status": "yes",
+   "harderWhen": "up"
+  },
+  {
+   "group": "Player",
+   "key": "IncomingDamageIntegrityMultiplier",
+   "label": "Danno subito sullo scafo",
+   "mode": "multiply",
+   "easy": 0.15,
+   "normal": 1,
+   "hard": 2,
+   "appliesTo": "Nave del giocatore",
+   "effect": "Danno dei colpi presi quando lo scudo è esaurito.",
+   "usedBy": [
+    "/Game/2_LOGIC/Ship/BP/BP_6DofSpaceship"
+   ],
+   "status": "yes",
+   "harderWhen": "up"
+  },
+  {
+   "group": "Player",
+   "key": "IncomingDamageShieldMultiplier",
+   "label": "Danno subito sullo scudo",
+   "mode": "multiply",
+   "easy": 0.3,
+   "normal": 1,
+   "hard": 4,
+   "appliesTo": "Nave del giocatore",
+   "effect": "Danno dei colpi presi quando lo scudo è attivo.",
+   "usedBy": [
+    "/Game/2_LOGIC/Ship/BP/BP_6DofSpaceship"
+   ],
+   "status": "yes",
+   "harderWhen": "up"
+  },
+  {
+   "group": "Player",
+   "key": "StressDriveSpeedMultiplier",
+   "label": "Velocità dello Stress Drive",
+   "mode": "multiply",
+   "easy": 2.5,
+   "normal": 1,
+   "hard": 1,
+   "appliesTo": "Solo nel calcolo del danno da collisione: non dove il gioco imposta la velocità",
+   "effect": "Velocità dello Stress Drive, pensata per viaggi più rapidi.",
+   "usedBy": [
+    "/Game/2_LOGIC/Ship/BP/BP_6DofSpaceship"
+   ],
+   "status": "partial",
+   "harderWhen": "down"
+  },
+  {
+   "group": "Player",
+   "key": "StabilityDamageMultiplier",
+   "label": "Danno alla stabilità (fantasmi)",
+   "mode": "multiply",
+   "easy": 0.3,
+   "normal": 1,
+   "hard": 1,
+   "appliesTo": "Giocatore",
+   "effect": "Stabilità (anima) tolta dai fantasmi.",
+   "usedBy": [
+    "/Game/2_LOGIC/SoulSystem/BPC_SoulStatus"
+   ],
+   "status": "yes",
+   "harderWhen": "up"
+  },
+  {
+   "group": "Player",
+   "key": "RocketDamageMultiplier",
+   "label": "Danno dei razzi del giocatore",
+   "mode": "multiply",
+   "easy": 3,
+   "normal": 1,
+   "hard": 1,
+   "appliesTo": "Solo i razzi del giocatore",
+   "effect": "Danno dei razzi sparati dal giocatore.",
+   "usedBy": [
+    "/Game/2_LOGIC/Ship/BP/Modularity/Modules/Weapon/SML_SM_Weapon"
+   ],
+   "status": "yes",
+   "harderWhen": "down"
+  },
+  {
+   "group": "Economy",
+   "key": "QuestRewardsMultiplier",
+   "label": "Crediti delle quest",
+   "mode": "multiply",
+   "easy": 1,
+   "normal": 1,
+   "hard": 1,
+   "appliesTo": "Quest e guerra tra fazioni",
+   "effect": "Crediti ricevuti. Lealtà e oggetti non cambiano.",
+   "usedBy": [
+    "/Game/2_LOGIC/DataValidation/BP_RewardManager",
+    "BFL_FactionWarRewards.cpp"
+   ],
+   "status": "yes",
+   "harderWhen": "down"
+  },
+  {
+   "group": "Economy",
+   "key": "RepairingCostMultiplier",
+   "label": "Costo della riparazione",
+   "mode": "multiply",
+   "easy": 1,
+   "normal": 1,
+   "hard": 3,
+   "appliesTo": "Manutenzione in stazione",
+   "effect": "Prezzo della riparazione dello scafo.",
+   "usedBy": [
+    "/Game/2_LOGIC/UI/StationRoom/Maintenance/BPW_SR_Maintenance_V2"
+   ],
+   "status": "yes",
+   "harderWhen": "up"
+  },
+  {
+   "group": "Economy",
+   "key": "RefuelingCostMultiplier",
+   "label": "Costo della ricarica razzi",
+   "mode": "multiply",
+   "easy": 1,
+   "normal": 1,
+   "hard": 3,
+   "appliesTo": "Manutenzione in stazione",
+   "effect": "Prezzo della ricarica dei razzi.",
+   "usedBy": [
+    "/Game/2_LOGIC/UI/StationRoom/Maintenance/BPW_SR_Maintenance_V2"
+   ],
+   "status": "yes",
+   "harderWhen": "up"
+  }
+ ],
+ "source": "2026-12-30, dai file; non provato in gioco"
+}

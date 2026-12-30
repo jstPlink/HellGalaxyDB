@@ -1,7 +1,7 @@
 /* Scheda DATABASE › New Enemies: Pawns (raider, creature e fantasmi, un Data Asset ciascuno, senza tier), Weapons, Abilities (attacchi speciali delle creature), Combat Styles, Fazioni, Bottino e Danno proiettili.
    Va caricato PRIMA dello script di hellgalaxy.html (solo dichiarazioni, come quest_enemy.js).
    Le colonne arrivano dal server (FIELDS in scripts/new_enemies.js); i grafici sono gli stessi di Enemies. */
-// Moltiplicatori di vita e scudo misurati in gioco il 29/12/2026 (DA_DifficultyConfig); i danni non cambiano.
+// Moltiplicatori di vita e scudo dei nemici: all'avvio arrivano da data/difficulty.json (pagina Difficoltà), questi sono i valori di riserva.
 const NE_LEVELS = [['Facile', .5, .25], ['Normale', 1, 1], ['Difficile', 3, 2]];
 let NE = { items: [], originals: {}, seeded: [], fields: [], attackFields: [], kinds: {}, factions: {} };
 let neUi = { search: '', kind: '', level: 1, sortKey: 'threatIndex', sortDir: -1, form: null };
@@ -153,7 +153,7 @@ function renderNewEnemies(){
   renderEnemyThreatChart(charted, 'neThreatChart', 'neClassLegend');
   renderEnemyScatterChart(charted, 'neScatterChart', NE_AREAS);
 }
-function neRenderPage(page){ if(page === 'nefactions') renderFactions(); else if(page === 'neloot') renderLoot(); else if(page === 'neabilities') renderAbilities(); else if(page === 'projdamage') renderProjectileDamage(); else if(page === 'nestyles') renderCombatStyles(); else if(page === 'neweapons') renderNewWeapons(); else if(page === 'newenemies') renderNewEnemies(); else return false; return true; }
+function neRenderPage(page){ if(page === 'difficulty') renderDifficulty(); else if(page === 'nefactions') renderFactions(); else if(page === 'neloot') renderLoot(); else if(page === 'neabilities') renderAbilities(); else if(page === 'projdamage') renderProjectileDamage(); else if(page === 'nestyles') renderCombatStyles(); else if(page === 'neweapons') renderNewWeapons(); else if(page === 'newenemies') renderNewEnemies(); else return false; return true; }
 
 /* ---- New Enemies › Danno proiettili (sola lettura): quanto vale un colpo su ogni tipo di bersaglio ---- */
 const PD_TARGETS = [['SHIELD', 'Scudo'], ['HULL', 'Scafo'], ['ORGANIC', 'Creature'], ['GHOST', 'Fantasmi']];
@@ -336,6 +336,27 @@ function renderLoot(){
     }).join(''))
     + table('Senza bottino', no.length, '', no.map(({ e, f }) => '<tr data-ne-row="' + id(e.id) + '">' + pawn(e, '') + rule(e, f, '') + '</tr>').join(''))
     + (all.length ? '' : '<div class="qe-note">Nessun pawn trovato.</div>'));
+}
+
+/* ---- DATABASE › Difficoltà (sola lettura): parametri di DA_DifficultyConfig, cosa cambiano e se il gioco li legge ---- */
+let DF = { parameters: [] };
+const DF_GROUPS = [['Enemies', 'Nemici'], ['Turrets', 'Torrette'], ['Player', 'Giocatore'], ['Economy', 'Economia']];
+const DF_STATUS = { yes: ['Sì', 'var(--r-uncommon)'], partial: ['In parte', 'var(--r-legendary)'], no: ['No', '#d93025'] };
+const DF_LEVELS = [['easy', 'Facile'], ['normal', 'Normale'], ['hard', 'Difficile']];
+async function loadDifficulty(){ DF = await apiGet('/api/game-difficulty'); dfApplyLevels(DF); }
+// Pawns usa gli stessi moltiplicatori di scafo e scudo mostrati qui.
+function dfApplyLevels(d){ const get = k => d.parameters.find(p => p.group === 'Enemies' && p.key === k), hp = get('IntegrityMultiplier'), sh = get('ShieldMultiplier'); if(hp && sh) DF_LEVELS.forEach(([k], i) => { NE_LEVELS[i][1] = hp[k]; NE_LEVELS[i][2] = sh[k]; }); }
+function dfShow(p, k){ const v = p[k]; return v === null ? 'valore proprio' : p.mode === 'override' ? Math.round(v * 100) + '%' : '×' + v.toLocaleString('it-IT', { maximumFractionDigits: 2 }); }
+// Il valore di Difficile rende il gioco più facile di Normale? (gli override non hanno un valore di Normale con cui confrontarsi)
+function dfOdd(p){ return p.mode === 'multiply' && (p.harderWhen === 'up' ? p.hard < p.normal : p.hard > p.normal); }
+function renderDifficulty(){
+  const id = escapeHtml, all = DF.parameters, st = s => all.filter(p => p.status === s).length;
+  const cell = (p, k) => '<td class="num-cell' + (k === 'easy' ? ' qe-first' : '') + (p[k] === null || p[k] === 1 && p.mode === 'multiply' ? ' qe-dim"' : '" style="color:var(--text);font-weight:600"') + '>' + dfShow(p, k) + (k === 'hard' && dfOdd(p) ? '<div style="font-size:11px;font-weight:400;line-height:1.3;color:var(--r-legendary)">più facile che a Normale</div>' : '') + '</td>';
+  const row = p => '<tr><td title="' + id(p.group + '.' + p.key) + '"><strong>' + id(p.label) + '</strong></td>' + DF_LEVELS.map(([k]) => cell(p, k)).join('')
+    + '<td class="qe-first" style="white-space:normal">' + id(p.effect) + '</td><td class="qe-first nowrap"' + (p.usedBy.length ? ' title="Letto da: ' + id(p.usedBy.map(u => u.split('/').pop()).join(', ')) + '"' : '') + '><strong style="color:' + DF_STATUS[p.status][1] + '">' + DF_STATUS[p.status][0] + '</strong></td><td style="white-space:normal">' + id(p.appliesTo) + '</td></tr>';
+  document.getElementById('panel-difficulty').innerHTML = '<div class="stats">' + qeStat([['Parametri', all.length, true], ['Con effetto', st('yes')], ['In parte', st('partial')], ['Senza effetto', st('no')]]) + '</div>'
+    + '<div class="toolbar"><span class="qe-dim">Normale è la base del gioco. × moltiplica il valore di partenza; una percentuale lo sostituisce. "Effetto oggi" viene dalla lettura dei file del gioco, non da una prova in gioco.</span><span class="ne-local">Sola lettura: i valori si cambiano in Unreal, in ' + id((DF.asset || '').split('/').pop()) + '</span></div>'
+    + DF_GROUPS.map(([g, name]) => '<h3 class="qe-h">' + name + ' <span class="qe-dim">' + all.filter(p => p.group === g).length + '</span></h3><div class="table-shell"><div class="table-scroll"><table class="qe-table" style="width:100%;table-layout:fixed"><colgroup><col style="width:17%"><col style="width:8%"><col style="width:9%"><col style="width:10%"><col style="width:26%"><col style="width:12%"><col style="width:18%"></colgroup><thead><tr><th>Parametro</th>' + DF_LEVELS.map(([k, n]) => '<th' + (k === 'easy' ? ' class="qe-first"' : '') + '>' + n + '</th>').join('') + '<th class="qe-first">Cosa cambia</th><th class="qe-first">Effetto oggi</th><th>Su chi</th></tr></thead><tbody>' + all.filter(p => p.group === g).map(row).join('') + '</tbody></table></div></div>').join('');
 }
 
 /* ---- New Enemies › Combat Styles: numeri di ogni stile, valori comuni a tutti i pawn e stile di ogni pawn ---- */
@@ -536,4 +557,4 @@ function neInit(){
     else if(td && !e.target.closest('input,select')) neEdit(td, id, neField(id, td.dataset.k));
   });
 }
-if(typeof module !== 'undefined') module.exports = { neNumberOk, NE_AREAS, neArea, neAttackDps, neStats, neKind, neWeaponClass, neNextNumber, neFormName, neHead, pdEffect, pdUsers, pdDps, pdMismatch, nsText, csPair, neWeaponsOf, neLabel, nlRule, nlSum };
+if(typeof module !== 'undefined') module.exports = { NE_LEVELS, dfShow, dfOdd, dfApplyLevels, neNumberOk, NE_AREAS, neArea, neAttackDps, neStats, neKind, neWeaponClass, neNextNumber, neFormName, neHead, pdEffect, pdUsers, pdDps, pdMismatch, nsText, csPair, neWeaponsOf, neLabel, nlRule, nlSum };

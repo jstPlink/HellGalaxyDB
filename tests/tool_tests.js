@@ -1567,6 +1567,18 @@ test('T64 Bottino: regole lette, una per ogni regola usata, nomi degli oggetti, 
   assert.deepEqual(d.rules, [{ id: 'DA_CR_X', chance: 1, drops: [{ item: 'COL-Gold', name: 'Oro', chance: 1, min: 2, max: 4 }] }]);
 });
 
+test('T68 Difficoltà: parametri validi, stessi moltiplicatori di Pawns, valori mostrati', async () => {
+  const { NE_LEVELS, dfShow, dfOdd, dfApplyLevels } = require('../new_enemies.js'), r = await api('GET', '/api/game-difficulty', null, AUTH), P = r.json.parameters, by = (g, k) => P.find(p => p.group === g && p.key === k);
+  assert.equal(r.status, 200); assert.equal(P.length, 19);
+  const before = JSON.stringify(NE_LEVELS); assert.equal(before, JSON.stringify([['Facile', 0.5, 0.25], ['Normale', 1, 1], ['Difficile', 3, 2]]));
+  dfApplyLevels(r.json); assert.equal(JSON.stringify(NE_LEVELS), before, 'i valori di riserva sono quelli del gioco');
+  assert.deepEqual([by('Player', 'IncomingDamageShieldMultiplier').easy, by('Player', 'IncomingDamageShieldMultiplier').hard], [0.3, 4]);
+  assert.deepEqual(['easy', 'normal', 'hard'].map(k => dfShow(by('Enemies', 'WeaponDeviationAmplitudeOverride'), k)), ['65%', 'valore proprio', '85%']);
+  assert.equal(dfShow(by('Player', 'StressDriveSpeedMultiplier'), 'easy'), '×2,5');
+  assert.deepEqual(P.filter(dfOdd).map(p => p.key), ['BoostCostMultiplier', 'HeatGeneratedMultiplier']);
+  assert.deepEqual(P.filter(p => p.status === 'no').map(p => p.group), ['Enemies', 'Enemies', 'Turrets', 'Turrets', 'Turrets']);
+});
+
 test('T65 pawn e Unreal: confronto a tre, invio, lettura, permesso limitato a questi script', async () => {
   const NEW = require('../scripts/new_enemies.js'), { equal, fromUnreal } = require('../scripts/unreal_enemies.js'), agent = require('../scripts/unreal_agent');
   if (!mcp || !mcp.listening) await startMockMcp();

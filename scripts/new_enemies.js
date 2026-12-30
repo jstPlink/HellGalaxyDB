@@ -11,6 +11,7 @@
 //   POST   /api/new-enemies/reset-all
 //   DELETE /api/new-enemies/:id            solo per i nemici aggiunti dall'app
 //   GET    /api/projectile-damage          data/projectile_damage.json, sola lettura (scheda Danno proiettili)
+//   GET    /api/game-difficulty            data/difficulty.json, sola lettura (scheda Difficoltà)
 //   GET    /api/new-enemy-sheets           data/new_weapons.json (pagina Weapons) data/new_pawns.json (suggerimenti della pagina Pawns) e data/loot.json (pagina Bottino), sola lettura
 //   GET    /api/combat-styles              {styles, styleParams, commonParams, items, originals} (pagina Combat Styles)
 //   PUT    /api/combat-styles/:id          {fields}     id = Aggressive, HitAndRun, Ranged o Common (valori comuni a tutti i pawn)
@@ -276,6 +277,18 @@ function readLoot(file = path.join(path.dirname(JSON_PATH), 'loot.json')) {
   return d;
 }
 
+// Parametri di difficoltà del gioco (DA_DifficultyConfig): easy, normal, hard; normal null = resta il valore proprio.
+function readDifficulty(file = path.join(path.dirname(JSON_PATH), 'difficulty.json')) {
+  const d = JSON.parse(fs.readFileSync(file, 'utf8')), seen = new Set(), num = v => typeof v === 'number' && v >= 0;
+  for (const p of d.parameters) {
+    const id = p.group + '.' + p.key, ok = ['Enemies', 'Turrets', 'Player', 'Economy'].includes(p.group) && p.label && p.effect && p.appliesTo && ['yes', 'partial', 'no'].includes(p.status) && ['up', 'down'].includes(p.harderWhen)
+      && num(p.easy) && num(p.hard) && (p.mode === 'multiply' ? p.normal === 1 : p.mode === 'override' && p.normal === null) && Array.isArray(p.usedBy) && (p.status === 'no') === !p.usedBy.length;
+    if (!ok || seen.has(id)) throw new Error(`data/difficulty.json: parametro non valido o doppio ${id}`);
+    seen.add(id);
+  }
+  return d;
+}
+
 // ---- Stili di combattimento: una riga per stile, più Common per i valori comuni. Un valore è un numero o, con pair, [minimo, massimo]. ----
 const STYLES_PATH = path.join(__dirname, '..', 'data', 'combat_styles.json');
 const same = (a, b) => JSON.stringify(a) === JSON.stringify(b);
@@ -399,6 +412,7 @@ function create({ db, sendJson, readJsonBody }) {
   return async function handle(req, res, urlPath) {
     const base = '/api/new-enemies';
     if (urlPath === '/api/projectile-damage' && req.method === 'GET') { sendJson(res, 200, readDamage()); return true; }
+    if (urlPath === '/api/game-difficulty' && req.method === 'GET') { sendJson(res, 200, readDifficulty()); return true; }
     if (urlPath === '/api/new-enemy-sheets' && req.method === 'GET') { sendJson(res, 200, { weapons: readSheet('new_weapons'), pawns: readSheet('new_pawns'), loot: readLoot() }); return true; }
     if (/^\/api\/combat-styles(\/|$)/.test(urlPath)) return handleStyles(req, res, urlPath);
     if (/^\/api\/factions(\/|$)/.test(urlPath)) return handleFactions(req, res, urlPath);
