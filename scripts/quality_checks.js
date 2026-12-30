@@ -24,7 +24,7 @@ function runChecks(data) {
   add('ent-price', 'error', 'BasePrice non numerico', 'Deve essere un numero', ents.filter(e => e.BasePrice !== '' && !isNum(e.BasePrice)).map(e => e['(ID)'] + ' = "' + e.BasePrice + '"'));
   add('ent-price-empty', 'warn', 'BasePrice vuoto', 'Unreal lascia il valore com\'è', ents.filter(e => e.BasePrice === '').map(e => e['(ID)']));
   add('ent-label', 'warn', 'Nome (Label) vuoto', 'Né nel foglio né in Unreal: l\'entità non avrà un nome in gioco', ents.filter(e => !String(val(e, 'Label') || '').trim()).map(e => e['(ID)']));
-  add('ent-icon', 'warn', 'Entità senza icona', 'Né nel foglio né in Unreal', ents.filter(e => !String(val(e, 'Icon') || '').trim()).map(e => e['(ID)']));
+  add('ent-icon', 'warn', 'Entità senza icona', 'Né nel foglio né in Unreal (i moduli senza icona non sono contati: sono tra i "Non collegati al gioco")', ents.filter(e => e.EntityType !== 'Module' && !String(val(e, 'Icon') || '').trim()).map(e => e['(ID)']));
   add('ent-spaces', 'warn', 'Spazi iniziali/finali in nome, ID o chiavi', 'Spesso invisibili: rompono i confronti', ents.filter(e => ['(ID)', 'Label', 'LabelKey', 'DescriptionKey', 'Icon'].some(k => String(e[k] || '') !== String(e[k] || '').trim())).map(e => e['(ID)']));
 
   // --- Localizzazione: chiavi presenti nel foglio Localization Master > Entities

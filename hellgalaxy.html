@@ -322,6 +322,8 @@
   .badge-rarity .sw{ width:8px; height:8px; border-radius:2px; }
 
   .num-cell{ font-family:'IBM Plex Mono', monospace; font-variant-numeric: tabular-nums; color: var(--text-dim); }
+  .dbm-part td{ position:sticky; left:0; padding:14px 12px 8px; font-weight:600; font-size:14px; background:var(--surface); }
+  .dbm-part span{ color:var(--text-dim); font-weight:400; margin-left:6px; }
   .empty-row td{ text-align:center; color: var(--text-faint); padding:34px; font-size:13px; }
 
   td.editable-cell{ cursor:text; }
@@ -4038,6 +4040,7 @@ function dbmRows(){
     return {id, name, section: sec, moduleType: mt, icon: (eff.Icon && eff.Icon.v) || e.Icon || '', producer: String((ENT_EFF[id] && ENT_EFF[id].ProducerIcon && ENT_EFF[id].ProducerIcon.v) || e.ProducerIcon || '').trim(), events: ui.rules, stations: ui.stations};
   });
 }
+const dbmInGame = r => !!String(r.icon || '').trim();
 function dbmFiltered(){
   let rows = dbmRows();
   if(dbmUi.type !== 'Tutti') rows = rows.filter(r => r.section === dbmUi.type);
@@ -4059,13 +4062,16 @@ function renderDbModuleTable(){
   document.getElementById('dbmThead').innerHTML = '<th>Immagine</th><th>Mesh</th>' + th('id', 'ID') + th('name', 'Nome', 'loc-col') + th('section', 'Tipo di modulo') + th('producer', 'Produttore') + th('events', 'Evento assegnato') + th('stations', 'Stazione assegnata') + '<th></th>';
   const rows = dbmFiltered(), tbody = document.getElementById('dbmTbody');
   if(!rows.length){ tbody.innerHTML = `<tr class="empty-row"><td colspan="9">${MODS.length ? 'Nessun modulo corrisponde ai filtri.' : 'Nessun modulo: importa il tab Modules da ENTITIES (foglio) › Modules.'}</td></tr>`; return; }
-  tbody.innerHTML = rows.map(r => {
+  const rowHtml = r => {
     const dir = DBM_IMG_DIR[r.section], lk = MEDIA.links[r.id] || {};
     const img = slotImage(r.id, r.section);
     const mesh = lk.static_mesh && MEDIA.assets.mesh[lk.static_mesh];
     const meshCell = slotMesh(r.id);
     return `<tr data-id="${escapeHtml(r.id)}"><td>${img}</td><td>${meshCell}</td><td class="mono dbm-edit" data-act="id" data-id="${escapeHtml(r.id)}" title="Clic per rinominare l'ID (cambia in tutte le schede dell'app)">${escapeHtml(r.id)}</td><td class="dbm-edit loc-col" data-act="name" data-id="${escapeHtml(r.id)}" title="Clic per cambiare il nome (aggiorna ENTITIES e il Localization Master)">${escapeHtml(r.name) || '<span style="color:var(--text-faint)">&ndash;</span>'}</td><td><select class="dbm-type" data-id="${escapeHtml(r.id)}" title="Cambia il tipo di modulo">${MOD_SECTIONS.map(x => '<option value="' + escapeHtml(x.name) + '"' + (x.name === r.section ? ' selected' : '') + '>' + escapeHtml(x.name) + '</option>').join('')}</select></td>${producerCellHtml(r.id)}<td class="dbm-unlock" data-id="${escapeHtml(r.id)}" style="font-size:11.5px;cursor:pointer" title="Clic per impostare eventi e stazione di sblocco">${dbmEventsHtml(r)}</td><td class="dbm-unlock" data-id="${escapeHtml(r.id)}" style="font-size:11.5px;cursor:pointer" title="Clic per impostare eventi e stazione di sblocco">${dbmStationsHtml(r)}</td><td><button type="button" class="btn ghost small dbm-open" data-id="${escapeHtml(r.id)}" data-section="${escapeHtml(r.section)}">Statistiche &rarr;</button></td></tr>`;
-  }).join('');
+  };
+  // Due parti (regola di Plinio, 2026-12-30): un modulo senza icona non è collegato al gioco.
+  const part = (title, hint, list) => list.length ? '<tr class="dbm-part"><td colspan="9" title="' + hint + '">' + title + ' <span>' + list.length + '</span></td></tr>' + list.map(rowHtml).join('') : '';
+  tbody.innerHTML = part('Collegati al gioco', 'Moduli con un&rsquo;icona', rows.filter(dbmInGame)) + part('Non collegati al gioco', 'Moduli senza icona', rows.filter(r => !dbmInGame(r)));
   tbody.querySelectorAll('.dbm-mesh').forEach(b => b.addEventListener('click', () => openMeshDialog(b.dataset.id)));
   // "Statistiche →": apre la sotto-pagina del DATABASE di quel tipo (Main Body, Engine…) filtrata sul modulo; se il tipo non ha una pagina, la scheda del foglio
   tbody.querySelectorAll('.dbm-open').forEach(b => b.addEventListener('click', () => {
@@ -4254,7 +4260,7 @@ function renderDbModules(){
   document.getElementById('dbmSearch').value = dbmUi.search;
   document.getElementById('dbmUnlockFilter').value = dbmUi.unlock; document.getElementById('dbmStationFilter').value = dbmUi.station;
   const rows = dbmRows();
-  document.getElementById('dbmStats').innerHTML = [{l:'Moduli', n: rows.length, accent:true}, {l:'Tipi', n: types.length}, {l:'Senza nome', n: rows.filter(r => !r.name).length}]
+  document.getElementById('dbmStats').innerHTML = [{l:'Moduli', n: rows.length, accent:true}, {l:'Collegati al gioco', n: rows.filter(dbmInGame).length}, {l:'Non collegati', n: rows.filter(r => !dbmInGame(r)).length}, {l:'Tipi', n: types.length}, {l:'Senza nome', n: rows.filter(r => !r.name).length}]
     .map(it => `<div class="stat${it.accent?' accent':''}"><div class="n mono">${it.n}</div><div class="l">${escapeHtml(it.l)}</div></div>`).join('');
   renderDbModuleTable();
   // ricarica i dati dei fogli così le modifiche fatte altrove compaiono subito nella collection
