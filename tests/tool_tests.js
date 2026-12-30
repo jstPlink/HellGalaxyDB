@@ -75,7 +75,7 @@ function startMockMcp() {
       if (m.method === 'notifications/initialized') { res.writeHead(202); return res.end(); }
       if (m.method === 'tools/call') {
         mcpCalls.push({ session: req.headers['mcp-session-id'], name: m.params.name, args: m.params.arguments });
-        if (/Pawn semplificati e Combat Styles|Outpost Conquest \(v0\.2\.29\)/.test(m.params.arguments.code) && mcpSync) {
+        if (/Pawn semplificati e Combat Styles|Outpost Conquest \(v0\.2\.29\)|DA_DifficultyConfig, il file/.test(m.params.arguments.code) && mcpSync) {
           const c = /run\("([^"]+)", apply=(True|False)\)\s*$/.exec(m.params.arguments.code);
           return send({ jsonrpc: '2.0', id: m.id, result: { content: [{ type: 'text', text: JSON.stringify({ success: true, output: JSON.stringify(mcpSync(JSON.parse(Buffer.from(c[1], 'base64').toString('utf8')), c[2] === 'True')), saved_packages: [] }) }] } });
         }
@@ -1602,7 +1602,7 @@ test('T65 pawn e Unreal: confronto a tre, invio, lettura, permesso limitato a qu
   assert.equal(fromUnreal({ options: ['HULL', 'GHOST'] }, 'ENT_DBT_HULL'), 'HULL');
   // l'agente accetta senza HG_UE_ALLOW_WRITE solo le scritture di questi due script
   const scripts = agent.loadScripts(), job = (f, call) => agent.validateJob(scripts.find(s => s.file === f).text + '\n\n' + call + '\n', { scripts });
-  for (const f of ['enemies_sync.py', 'outpost_sync.py']) assert.deepEqual([job(f, 'run("YQ==", apply=True)').write, job(f, 'run("YQ==", apply=True)').scoped], [true, true]);
+  for (const f of ['enemies_sync.py', 'outpost_sync.py', 'difficulty_sync.py']) assert.deepEqual([job(f, 'run("YQ==", apply=True)').write, job(f, 'run("YQ==", apply=True)').scoped], [true, true]);
   for (const [f, c] of [['entities_push.py', 'run("YQ==", apply=True)'], ['delete_assets.py', 'delete("YQ==")'], ['producer_apply.py', 'run("YQ==", apply=True)']]) assert.deepEqual([job(f, c).write, job(f, c).scoped], [true, false], f);
   // finto Editor: parte dai valori dell'app
   const B = '/api/new-enemies', all = (await api('GET', B, null, AUTH)).json, st = (await api('GET', '/api/combat-styles', null, AUTH)).json;
@@ -1678,4 +1678,33 @@ test('T67 porta dell\'Editor: se la prima non risponde si passa alla seconda, an
     srv.closeAllConnections(); await new Promise(r => srv.close(r)); srv = await open(18947);
     const next = msg(); p.send('avanti'); assert.equal((await next)[3], 'http://127.0.0.1:18947/mcp', 'Editor riaperto sull\'altra porta');
   } finally { p.kill(); srv.closeAllConnections(); srv.close(); }
+});
+
+test('T69 Difficoltà e Unreal: confronto, invio, lettura, limiti, Play in corso', async () => {
+  if (!mcp || !mcp.listening) await startMockMcp();
+  const G = '/api/game-difficulty', P = (await api('GET', G, null, AUTH)).json.parameters, ue = Object.fromEntries(P.flatMap(p => [[p.unreal.easy, p.easy], [p.unreal.hard, p.hard]])); let play = false, state = '';
+  mcpSync = (p, apply) => {
+    if (state || apply && play) return { error: state || 'play' };
+    const o = { error: '', values: {}, missing: [], written: [], skipped: [], unsaved: [], not_dirty: [] };
+    for (const v of p.values) { assert.equal(v.path, v.id); if (!(v.path in ue)) o.missing.push(v.id); else if (!apply) o.values[v.id] = ue[v.path]; else if (ue[v.path] !== v.was) o.skipped.push({ id: v.id, reason: 'cambiato' }); else { ue[v.path] = v.set; o.written.push({ id: v.id, value: v.set }); } }
+    return o;
+  };
+  try {
+    const prev = async () => (await api('POST', G + '/unreal/preview', {}, AUTH)).json, apply = b => api('POST', G + '/unreal/apply', b, AUTH), one = async id => (await api('GET', G, null, AUTH)).json.parameters.find(p => p.id === id);
+    let d = await prev(); assert.deepEqual([d.diffs, d.compared, d.missing], [[], 38, []]);
+    const A = 'Enemies.ShieldMultiplier', B = 'Player.HeatGeneratedMultiplier', C = 'Turrets.DamageMultiplier';
+    await api('PUT', G + '/' + A, { fields: { easy: 0.4, hard: 2.5 } }, AUTH); ue[A + '.Hard'] = 3; ue[B + '.Easy'] = 0.6; await api('PUT', G + '/' + C, { fields: { hard: 1.5 } }, AUTH);
+    d = await prev(); assert.deepEqual(Object.fromEntries(d.diffs.map(x => [x.id + '.' + x.key, x.side])), { [A + '.easy']: 'app', [A + '.hard']: 'both', [B + '.easy']: 'unreal', [C + '.hard']: 'app' });
+    assert.equal(d.diffs.find(x => x.id === C).status, 'no');
+    const pick = (id, key) => d.diffs.filter(x => x.id === id && x.key === key).map(({ kind, id, key, was }) => ({ kind, id, key, was }));
+    play = true; let r = await apply({ send: pick(A, 'easy') }); assert.deepEqual([r.status, r.json.code, ue[A + '.Easy']], [409, 'play', 0.25]); play = false;
+    r = await apply({ send: [...pick(A, 'easy'), ...pick(A, 'hard')], take: pick(B, 'easy') }); assert.deepEqual([r.json.written.length, r.json.taken.length, r.json.skipped], [2, 1, []]);
+    assert.deepEqual([ue[A + '.Easy'], ue[A + '.Hard'], (await one(B)).easy, ue[C + '.Hard']], [0.4, 2.5, 0.6, 1], 'inviato solo quanto scelto');
+    d = await prev(); assert.deepEqual(d.diffs.map(x => x.id), [C]);
+    ue[C + '.Hard'] = 1.2; r = await apply({ send: pick(C, 'hard') }); assert.deepEqual([r.json.written.length, r.json.skipped[0].id, ue[C + '.Hard']], [0, C, 1.2]);
+    ue[C + '.Hard'] = 50; d = await prev(); r = await apply({ take: pick(C, 'hard') }); assert.deepEqual([r.json.taken.length, r.json.skipped.length, (await one(C)).hard], [0, 1, 1.5], 'fuori dai limiti');
+    for (const bad of [{ send: [{ id: 'Boh.X', key: 'easy', was: 1 }] }, { send: [{ id: A, key: 'normal', was: 1 }] }, { take: [{ id: A, key: 'easy', was: 'x' }] }]) assert.equal((await apply(bad)).status, 400);
+    delete ue[C + '.Easy']; assert.deepEqual((await prev()).missing, [C + '.Easy']);
+    state = 'asset'; assert.equal((await api('POST', G + '/unreal/preview', {}, AUTH)).status, 404);
+  } finally { mcpSync = null; await api('POST', G + '/reset-all', null, AUTH); }
 });

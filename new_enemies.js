@@ -347,6 +347,7 @@ const DF_LEVELS = [['easy', 'Facile'], ['normal', 'Normale'], ['hard', 'Difficil
 async function loadDifficulty(){ DF = await apiGet('/api/game-difficulty'); dfApplyLevels(DF); }
 // Pawns usa gli stessi moltiplicatori di scafo e scudo mostrati qui.
 function dfApplyLevels(d){ const get = k => d.parameters.find(p => p.group === 'Enemies' && p.key === k), hp = get('IntegrityMultiplier'), sh = get('ShieldMultiplier'); if(hp && sh) DF_LEVELS.forEach(([k], i) => { NE_LEVELS[i][1] = hp[k]; NE_LEVELS[i][2] = sh[k]; }); }
+function dfGet(id){ return DF.parameters.find(p => p.id === id) || {}; }
 function dfDirty(p){ return p.easy !== p.original.easy || p.hard !== p.original.hard; }
 function dfShow(p, k){ const v = p[k]; return v === null ? 'valore proprio' : p.mode === 'override' ? Math.round(v * 100) + '%' : '×' + v.toLocaleString('it-IT', { maximumFractionDigits: 2 }); }
 // Il valore di Difficile rende il gioco più facile di Normale? (gli override non hanno un valore di Normale con cui confrontarsi)
@@ -357,7 +358,7 @@ function renderDifficulty(){
   const row = p => '<tr><td title="' + id(p.group + '.' + p.key) + '"><strong>' + id(p.label) + '</strong>' + (dfDirty(p) ? ' <button class="btn ghost small" data-df-revert="' + id(p.id) + '" style="padding:2px 6px;font-size:10px" title="Ripristina i valori originali">↺</button>' : '') + '</td>' + DF_LEVELS.map(([k]) => cell(p, k)).join('')
     + '<td class="qe-first" style="white-space:normal">' + id(p.effect) + '</td><td class="qe-first nowrap"' + (p.usedBy.length ? ' title="Letto da: ' + id(p.usedBy.map(u => u.split('/').pop()).join(', ')) + '"' : '') + '><strong style="color:' + DF_STATUS[p.status][1] + '">' + DF_STATUS[p.status][0] + '</strong></td><td style="white-space:normal">' + id(p.appliesTo) + '</td></tr>';
   document.getElementById('panel-difficulty').innerHTML = '<div class="stats">' + qeStat([['Parametri', all.length, true], ['Con effetto', st('yes')], ['In parte', st('partial')], ['Senza effetto', st('no')], ['Modificati', all.filter(dfDirty).length]]) + '</div>'
-    + '<div class="toolbar"><span class="qe-dim">Normale è la base del gioco. × moltiplica il valore di partenza; una percentuale lo sostituisce. Clicca Facile o Difficile per modificare. "Effetto oggi" viene dalla lettura dei file del gioco, non da una prova in gioco.</span>' + NE_LOCAL + '</div>'
+    + '<div class="toolbar"><span class="qe-dim">Normale è la base del gioco. × moltiplica il valore di partenza; una percentuale lo sostituisce. Clicca Facile o Difficile per modificare. "Effetto oggi" viene dalla lettura dei file del gioco, non da una prova in gioco. <strong style="color:var(--r-legendary)">Il gioco attuale usa questi valori: inviarli a Unreal e salvarli cambia la partita.</strong></span>' + NE_LOCAL.replace('data-ue-open', 'data-ue-open="difficulty"') + '</div>'
     + DF_GROUPS.map(([g, name]) => '<h3 class="qe-h">' + name + ' <span class="qe-dim">' + all.filter(p => p.group === g).length + '</span></h3><div class="table-shell"><div class="table-scroll"><table class="qe-table" style="width:100%;table-layout:fixed"><colgroup><col style="width:17%"><col style="width:8%"><col style="width:9%"><col style="width:10%"><col style="width:26%"><col style="width:12%"><col style="width:18%"></colgroup><thead><tr><th>Parametro</th>' + DF_LEVELS.map(([k, n]) => '<th' + (k === 'easy' ? ' class="qe-first"' : '') + '>' + n + '</th>').join('') + '<th class="qe-first">Cosa cambia</th><th class="qe-first">Effetto oggi</th><th>Su chi</th></tr></thead><tbody>' + all.filter(p => p.group === g).map(row).join('') + '</tbody></table></div></div>').join('');
 }
 
@@ -458,7 +459,9 @@ async function neAction(a, id){
 }
 /* ---- Confronto con Unreal (via agente): una riga per ogni valore diverso, con la direzione da scegliere ---- */
 const UE_SIDES = { app: ['Cambiati nell\'app', 'send'], unreal: ['Cambiati in Unreal', 'take'], both: ['Cambiati in entrambi: scegli tu', ''] };
-let ueState = null; // { busy, error, data, choice: [''|'send'|'take'], done }
+// Due fonti con lo stesso riquadro: i pawn e la difficoltà (quest'ultima cambia il gioco attuale, quindi porta un avviso).
+const UE_SRC = { pawns: { url: '/api/new-enemies/unreal/', title: 'Pawn, attacchi e stili: app e Unreal', head: 'Pawn o stile' }, difficulty: { url: '/api/game-difficulty/unreal/', title: 'Difficoltà: app e Unreal', head: 'Parametro', warn: '<strong>Questi valori li usa il gioco attuale.</strong> Se li invii e salvi in Unreal, la partita cambia per tutti i nemici e per il giocatore.' } };
+let ueState = null; // { src: 'pawns'|'difficulty',  busy, error, data, choice: [''|'send'|'take'], done }
 async function ueCall(url, body){
   const r = await apiFetch(url, { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify(body || {}) }), d = await r.json().catch(() => ({}));
   if(!r.ok) throw Object.assign(new Error(d.error || 'Richiesta non riuscita'), { code: d.code });
@@ -466,6 +469,7 @@ async function ueCall(url, body){
 }
 function ueValue(d, v){
   if(v === null || v === undefined) return '—';
+  if(d.kind === 'difficulty') return dfShow({ ...dfGet(d.id), value: v }, 'value');
   const f = d.kind === 'style' ? null : neField(d.id, d.key);
   if(f && f.attacks) return v.length + (v.length === 1 ? ' attacco' : ' attacchi');
   return f ? neShow(f, v) : csShow(v);
@@ -477,7 +481,8 @@ function ueAttackDiff(d){
 }
 function ueRow(d, i, choice){
   const sub = d.key === 'SpecialAttacks' ? ueAttackDiff(d).map(t => '<div class="qe-dim">' + escapeHtml(t) + '</div>').join('') : '';
-  return '<tr><td class="nowrap"><strong>' + escapeHtml(d.kind === 'style' ? csName(d.id) : d.id) + '</strong></td><td>' + escapeHtml([d.group !== d.label && d.group, d.label].filter(Boolean).join(' · ')) + sub + '</td><td class="num-cell nowrap qe-first">' + ueValue(d, d.app) + '</td><td class="num-cell nowrap">' + ueValue(d, d.unreal) + '</td>'
+  const diff = d.kind === 'difficulty', name = diff ? (DF_GROUPS.find(g => g[0] === d.id.split('.')[0]) || [])[1] + ' · ' + d.label : d.kind === 'style' ? csName(d.id) : d.id;
+  return '<tr><td' + (diff ? '' : ' class="nowrap"') + '><strong>' + escapeHtml(name) + '</strong></td><td>' + escapeHtml(diff ? d.group : [d.group !== d.label && d.group, d.label].filter(Boolean).join(' · ')) + (d.status === 'no' ? '<div class="qe-dim">oggi il gioco non lo legge</div>' : '') + sub + '</td><td class="num-cell nowrap qe-first">' + ueValue(d, d.app) + '</td><td class="num-cell nowrap">' + ueValue(d, d.unreal) + '</td>'
     + '<td class="qe-first"><select class="selbox" data-ue-pick="' + i + '" title="Cosa fare di questo valore">' + qeOpts([['send', 'Invia a Unreal'], ['take', 'Prendi da Unreal'], ['', 'Lascia così']], choice) + '</select></td></tr>';
 }
 function ueCount(){ const n = k => ueState.choice.filter(c => c === k).length; return [n('send'), n('take')]; }
@@ -490,8 +495,8 @@ function ueBody(){
   const done = u.done ? note((u.done.written.length ? '<strong>' + u.done.written.length + ' valori scritti in Unreal, non ancora salvati.</strong> Per tenerli premi Ctrl+Maiusc+S nell\'Editor. ' : '') + (u.done.taken.length ? u.done.taken.length + ' valori presi da Unreal.' : ''), '--good')
     + (u.done.skipped.length ? note('Non applicati: ' + u.done.skipped.map(s => escapeHtml(s.id + ', ' + s.key + ': ' + s.reason)).join('; '), '--danger') : '')
     + (u.done.notDirty.length ? note('Attenzione: Unreal non segna come modificati ' + escapeHtml(u.done.notDirty.join(', ')) + '. Salvali a mano.', '--danger') : '') : '';
-  const table = Object.entries(UE_SIDES).map(([side, [title]]) => { const r = d.diffs.map((x, i) => [x, i]).filter(([x]) => x.side === side); return !r.length ? '' : '<h3 class="qe-h" style="margin:16px 0 10px">' + title + ' <span class="qe-dim">' + r.length + '</span></h3><div class="table-shell"><div class="table-scroll"><table class="qe-table ne-table"><thead><tr><th>Pawn o stile</th><th>Valore</th><th class="qe-first">App</th><th>Unreal</th><th class="qe-first">Cosa fare</th></tr></thead><tbody>' + r.map(([x, i]) => ueRow(x, i, u.choice[i])).join('') + '</tbody></table></div></div>'; }).join('');
-  return done + (table || note(d.compared + ' valori confrontati: app e Unreal sono uguali.', u.done ? '' : '--good'))
+  const table = Object.entries(UE_SIDES).map(([side, [title]]) => { const r = d.diffs.map((x, i) => [x, i]).filter(([x]) => x.side === side); return !r.length ? '' : '<h3 class="qe-h" style="margin:16px 0 10px">' + title + ' <span class="qe-dim">' + r.length + '</span></h3><div class="table-shell"><div class="table-scroll"><table class="qe-table ne-table"><thead><tr><th>' + UE_SRC[u.src].head + '</th><th>Valore</th><th class="qe-first">App</th><th>Unreal</th><th class="qe-first">Cosa fare</th></tr></thead><tbody>' + r.map(([x, i]) => ueRow(x, i, u.choice[i])).join('') + '</tbody></table></div></div>'; }).join('');
+  return (UE_SRC[u.src].warn && d.diffs.length ? note(UE_SRC[u.src].warn, '--r-legendary') : '') + done + (table || note(d.compared + ' valori confrontati: app e Unreal sono uguali.', u.done ? '' : '--good'))
     + (d.absent.length ? note('Solo nell\'app, senza Data Asset in Unreal: ' + escapeHtml(d.absent.join(', ')) + '. Vanno creati in Unreal.') : '')
     + (d.extra.length ? note('Solo in Unreal, non ancora nell\'app: ' + escapeHtml(d.extra.join(', ')) + '.') : '')
     + (d.missing.length ? note('Campi non trovati in Unreal: ' + escapeHtml(d.missing.join(', ')) + '.') : '')
@@ -501,27 +506,27 @@ function ueRender(){
   let o = document.getElementById('ueOverlay'); if(!ueState){ if(o) o.remove(); return; }
   if(!o){ o = document.createElement('div'); o.id = 'ueOverlay'; o.style.cssText = 'position:fixed;inset:0;z-index:9400;background:rgba(0,0,0,.45);display:flex;align-items:center;justify-content:center;padding:16px'; document.body.appendChild(o); }
   const list = ueState.data && !ueState.busy && !ueState.error && ueState.data.diffs.length, [s, t] = list ? ueCount() : [0, 0];
-  o.innerHTML = '<div role="dialog" aria-label="Confronto con Unreal" style="background:var(--surface);border:1px solid var(--border);border-radius:10px;padding:22px;width:100%;max-width:980px;max-height:90vh;display:flex;flex-direction:column;color:var(--text);line-height:1.5"><h3 style="margin:0 0 4px">Pawn, attacchi e stili: app e Unreal</h3><div style="overflow:auto;flex:1">' + ueBody() + '</div>'
+  o.innerHTML = '<div role="dialog" aria-label="Confronto con Unreal" style="background:var(--surface);border:1px solid var(--border);border-radius:10px;padding:22px;width:100%;max-width:980px;max-height:90vh;display:flex;flex-direction:column;color:var(--text);line-height:1.5"><h3 style="margin:0 0 4px">' + UE_SRC[ueState.src].title + '</h3><div style="overflow:auto;flex:1">' + ueBody() + '</div>'
     + '<div style="display:flex;gap:8px;margin-top:14px;flex-wrap:wrap">' + (list ? '<button class="btn primary" data-ue="apply"' + (s + t ? '' : ' disabled') + '>' + ueApplyLabel() + '</button>' : '') + '<button class="btn ghost" data-ue="again"' + (ueState.busy ? ' disabled' : '') + '>Confronta di nuovo</button><button class="btn ghost" data-ue="close">Chiudi</button></div></div>';
 }
-async function ueCompare(done){
-  const me = ueState = { busy: 'Leggo i valori da Unreal&hellip;', done }; ueRender();
-  try{ const data = await ueCall('/api/new-enemies/unreal/preview'); if(ueState !== me) return; Object.assign(me, { busy: '', data, choice: data.diffs.map(d => UE_SIDES[d.side][1]) }); }
+async function ueCompare(src, done){
+  const me = ueState = { src, busy: 'Leggo i valori da Unreal&hellip;', done }; ueRender();
+  try{ const data = await ueCall(UE_SRC[src].url + 'preview'); if(ueState !== me) return; Object.assign(me, { busy: '', data, choice: data.diffs.map(d => UE_SIDES[d.side][1]) }); }
   catch(err){ if(ueState !== me) return; Object.assign(me, { busy: '', error: (done && done.written.length ? done.written.length + ' valori scritti in Unreal, ma la rilettura non è riuscita. ' : '') + err.message, code: err.code }); }
   ueRender();
 }
 async function ueApply(){
   const me = ueState, pick = k => me.data.diffs.filter((d, i) => me.choice[i] === k).map(({ kind, id, key, was }) => ({ kind, id, key, was })), body = { send: pick('send'), take: pick('take') };
   me.busy = 'Applico le scelte&hellip;'; ueRender();
-  try{ const done = await ueCall('/api/new-enemies/unreal/apply', body); if(done.taken.length){ await loadNewEnemies(); neRefresh(); renderDirtyPill(); } if(ueState === me) await ueCompare(done); }
+  try{ const done = await ueCall(UE_SRC[me.src].url + 'apply', body); if(done.taken.length){ if(me.src === 'difficulty'){ await loadDifficulty(); renderDifficulty(); } else { await loadNewEnemies(); neRefresh(); } renderDirtyPill(); } if(ueState === me) await ueCompare(me.src, done); }
   catch(err){ Object.assign(me, { busy: '', error: err.message, code: err.code }); if(ueState === me) ueRender(); }
 }
 function neRefresh(){ renderNewEnemies(); renderAbilities(); renderCombatStyles(); renderLoot(); }
 function ueInit(){
   document.addEventListener('click', e => {
-    if(e.target.closest('[data-ue-open]')) return ueCompare();
+    const open = e.target.closest('[data-ue-open]'); if(open) return ueCompare(open.dataset.ueOpen || 'pawns');
     const b = e.target.closest('#ueOverlay [data-ue]'); if(!b) return; const a = b.dataset.ue;
-    if(a === 'close'){ ueState = null; ueRender(); } else if(a === 'again') ueCompare(); else if(a === 'apply') ueApply(); else if(a === 'agent'){ ueState = null; ueRender(); showAgentHelp(); }
+    if(a === 'close'){ ueState = null; ueRender(); } else if(a === 'again') ueCompare(ueState.src); else if(a === 'apply') ueApply(); else if(a === 'agent'){ ueState = null; ueRender(); showAgentHelp(); }
   });
   document.addEventListener('change', e => { const s = e.target.closest('#ueOverlay [data-ue-pick]'); if(!s) return; ueState.choice[Number(s.dataset.uePick)] = s.value; const [x, y] = ueCount(), b = document.querySelector('#ueOverlay [data-ue="apply"]'); b.textContent = ueApplyLabel(); b.disabled = !(x + y); });
 }

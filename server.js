@@ -687,6 +687,7 @@ const outpostConquest = require('./scripts/outpost_conquest').create({ db, sendJ
 const newEnemies = require('./scripts/new_enemies').create({ db, sendJson, readJsonBody });
 // Confronto e invio dei pawn semplificati a Unreal (via agente): va creato dopo le tabelle di new_enemies.
 const unrealEnemies = require('./scripts/unreal_enemies').create({ db, sendJson, readJsonBody, bridge: unreal });
+const unrealDifficulty = require('./scripts/unreal_difficulty').create({ db, sendJson, readJsonBody, bridge: unreal, parameters: () => require('./scripts/new_enemies').readDifficulty().parameters });
 // Righe nuove/eliminate dall'app (ENTITIES, MODULES, CARGO/LOOT, ITEMS)
 const translations = require('./scripts/translations')({ db, sendJson, readJsonBody });
 const unlockConditions = require('./scripts/unlock_conditions')({ db, sendJson, readJsonBody });
@@ -981,6 +982,7 @@ const server = http.createServer(async (req, res) => {
     if (await questEnemy(req, res, urlPath)) return;
     if (await outpostConquest(req, res, urlPath)) return;
     if (await unrealEnemies(req, res, urlPath)) return;
+    if (await unrealDifficulty(req, res, urlPath)) return;
     if (await newEnemies(req, res, urlPath)) return;
 
     if (urlPath === '/api/enemies' && req.method === 'GET') {

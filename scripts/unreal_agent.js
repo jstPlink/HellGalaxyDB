@@ -8,7 +8,7 @@
 // dell'app e quella dell'agente differiscono, il lavoro è rifiutato con un messaggio chiaro).
 // Scrittura: le operazioni che scrivono (delete, import_one, run con apply=True) sono eseguite solo se sul PC
 // dell'agente c'è HG_UE_ALLOW_WRITE=1, altrimenti rifiutate (il blocco sta sul PC dell'utente, non sul server).
-// Eccezione: SCOPED_WRITES (pawn semplificati e catene degli avamposti).
+// Eccezione: SCOPED_WRITES (pawn semplificati, catene degli avamposti, difficoltà).
 //
 // Uso:  node scripts/unreal_agent.js     (configurazione in .env o variabili d'ambiente)
 //   HG_SERVER_URL   indirizzo dell'app (default http://localhost:8936)
@@ -33,8 +33,8 @@ const CALL_RE = new RegExp(`^([a-z_]+)\\(\\s*(?:${ITEM}(?:\\s*,\\s*${ITEM})*)?\\
 const ALLOWED_FUNCS = new Set(['read', 'inventory', 'run', 'check', 'delete', 'export_all', 'import_one', 'export_batch']);
 const WRITE_FUNCS = new Set(['delete', 'import_one']);
 // Scritture consentite senza HG_UE_ALLOW_WRITE (richiesta dell'utente, 2026-12-30: collegare solo nemici e Outpost Conquest). Toccano solo i
-// Data Asset di SimplifiedEnemies e le catene degli avamposti, in memoria e senza salvare. Tutte le altre restano bloccate.
-const SCOPED_WRITES = new Set(['enemies_sync.py', 'outpost_sync.py']);
+// Data Asset di SimplifiedEnemies, le catene degli avamposti e DA_DifficultyConfig (chiesto il 2026-12-30), in memoria e senza salvare. Tutte le altre restano bloccate.
+const SCOPED_WRITES = new Set(['enemies_sync.py', 'outpost_sync.py', 'difficulty_sync.py']);
 
 function loadScripts() {
   return fs.readdirSync(SCRIPT_DIR).filter(f => f.endsWith('.py')).map(f => ({ file: f, text: norm(fs.readFileSync(path.join(SCRIPT_DIR, f), 'utf8')) }));

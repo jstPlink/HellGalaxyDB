@@ -495,4 +495,4 @@ function create({ db, sendJson, readJsonBody }) {
   };
 }
 
-module.exports = { migrateDifficulty, readDifficulty, create, migrate, check, nameFaction, nameProblem, kindOf, fieldsOf, FIELDS, ATTACK_FIELDS, JSON_PATH, readDamage, readSheet, readLoot, migrateStyles, migrateFactions, factionProblem, styleProblem, OPTIONS };
+module.exports = { difficultyProblem, migrateDifficulty, readDifficulty, create, migrate, check, nameFaction, nameProblem, kindOf, fieldsOf, FIELDS, ATTACK_FIELDS, JSON_PATH, readDamage, readSheet, readLoot, migrateStyles, migrateFactions, factionProblem, styleProblem, OPTIONS };
