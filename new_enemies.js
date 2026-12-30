@@ -370,7 +370,7 @@ async function dfSend(url, method, body){
 // Le percentuali si scrivono come si leggono (65), nel database e in Unreal restano 0,65.
 function dfEdit(td){ const p = DF.parameters.find(x => x.id === td.dataset.df), k = td.dataset.k, s = p.mode === 'override' ? 100 : 1; qeEditCell(td, Math.round(p[k] * s * 1e4) / 1e4, v => dfSend(p.id, 'PUT', { fields: { [k]: Math.round(v / s * 1e6) / 1e6 } })); }
 
-/* ---- New Enemies › Combat Styles: numeri di ogni stile, valori comuni a tutti i pawn e stile di ogni pawn ---- */
+/* ---- New Enemies › Combat Styles: numeri di ogni stile, valori comuni a tutti i pawn (lo stile di un pawn si cambia in Pawns) ---- */
 let CS = { styles: [], styleParams: [], commonParams: [], items: {}, originals: {} };
 function csSame(a, b){ return JSON.stringify(a) === JSON.stringify(b); }
 function csDirtyIds(){ return Object.keys(CS.items).filter(id => Object.keys(CS.items[id]).some(k => !csSame(CS.items[id][k], CS.originals[id][k]))); }
@@ -387,14 +387,13 @@ function csRevert(id){ return '<button class="btn ghost small" data-cs-revert="'
 function csWhat(p){ return '<td><strong>' + escapeHtml(p.label) + '</strong>' + (p.pair ? '<div class="qe-dim">minimo – massimo</div>' : '') + '</td>'; }
 function csHelp(p){ return '<td class="qe-first ne-help">' + escapeHtml(p.help) + '</td>'; }
 function renderCombatStyles(){
-  const root = document.getElementById('panel-nestyles'), f = NE.fields.find(x => x.key === 'CombatStyle'); if(!f) return;
+  const root = document.getElementById('panel-nestyles'); if(!CS.styles.length) return;
   const table = (head, body) => '<div class="table-shell"><div class="table-scroll"><table class="qe-table ne-table"><thead><tr>' + head + '</tr></thead><tbody>' + body + '</tbody></table></div></div>';
-  qeKeepFocus(root, '<div class="toolbar"><span class="qe-dim">Lo stile decide come si muove un pawn in combattimento. Cambiare un numero cambia tutti i pawn con quello stile. Clicca una cella per modificarla; dove i numeri sono due, scrivi per esempio 10 - 15.</span>' + NE_LOCAL + '</div>'
+  qeKeepFocus(root, '<div class="toolbar"><span class="qe-dim">Lo stile decide come si muove un pawn in combattimento. Cambiare un numero cambia tutti i pawn con quello stile. Lo stile di un singolo pawn si sceglie nella pagina Pawns. Clicca una cella per modificarla; dove i numeri sono due, scrivi per esempio 10 - 15.</span>' + NE_LOCAL + '</div>'
     + '<h3 class="qe-h">Stili</h3>' + table('<th>Parametro</th>' + CS.styles.map(s => '<th class="qe-first">' + escapeHtml(s.name) + ' ' + csRevert(s.id) + '</th>').join('') + '<th>Unità</th><th class="qe-first">Cosa fa</th>',
       '<tr><td class="qe-dim">In breve</td>' + CS.styles.map(s => '<td class="qe-first ne-brief">' + escapeHtml(s.help) + '</td>').join('') + '<td></td><td class="qe-first"></td></tr>'
       + CS.styleParams.map(p => '<tr>' + csWhat(p) + CS.styles.map(s => csCell(s.id, p)).join('') + '<td>' + escapeHtml(p.unit) + '</td>' + csHelp(p) + '</tr>').join(''))
-    + '<h3 class="qe-h">Stile di ogni pawn</h3>' + table('<th>Pawn</th><th>Nome</th><th class="qe-first">Stile</th>',
-      NE.items.map(e => '<tr data-ne-row="' + escapeHtml(e.id) + '"><td class="nowrap"><strong>' + escapeHtml(e.id) + '</strong></td><td>' + escapeHtml(e.Name || '—') + '</td><td class="qe-first nowrap editable-cell" data-style title="Lo stesso campo di Pawns">' + neShow(f, e.CombatStyle) + '</td></tr>').join('')) + '<div class="qe-dim">I fantasmi usano lo stile solo per girare in gruppo: attacco, pausa e fuga sono nella tabella Pawns.</div>'
+    + '<div class="qe-dim">I fantasmi usano lo stile solo per girare in gruppo: attacco, pausa e fuga sono nella tabella Pawns.</div>'
     + '<h3 class="qe-h">Valori comuni a tutti i pawn ' + csRevert('Common') + '</h3><div class="qe-dim" style="margin-bottom:8px">Valgono per ogni pawn, qualunque sia il suo stile.</div>'
     + table('<th>Parametro</th><th class="qe-first">Valore</th><th>Unità</th><th class="qe-first">Cosa fa</th>', [...new Set(CS.commonParams.map(p => p.group))].map(g => '<tr class="ne-group"><td colspan="4">' + escapeHtml(g) + '</td></tr>'
       + CS.commonParams.filter(p => p.group === g).map(p => '<tr>' + csWhat(p) + csCell('Common', p) + '<td>' + escapeHtml(p.unit) + '</td>' + csHelp(p) + '</tr>').join('')).join('')));
@@ -589,7 +588,7 @@ function neInit(){
     const r = e.target.closest('[data-cs-revert]'), td = e.target.closest('td.editable-cell');
     if(r) csSend(r.dataset.csRevert + '/revert', 'POST');
     else if(!td || e.target.closest('input,select')) return;
-    else if(td.dataset.cs) csEdit(td); else neEdit(td, td.closest('[data-ne-row]').dataset.neRow, NE.fields.find(f => f.key === 'CombatStyle'));
+    else csEdit(td);
   });
   p.addEventListener('input', e => {
     const k = e.target.dataset.nf;
