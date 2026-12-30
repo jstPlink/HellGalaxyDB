@@ -1419,13 +1419,35 @@ test('T57 danno dei proiettili: lettura, controlli, effetti e nemici che li usan
   const en = [{ id: 'a', MainWeapon: 'Laser', RocketsPerLaunch: 0 }, { id: 'b', MainWeapon: 'GatlingIron', RocketsPerLaunch: 1, RocketWeapon: 'None' }, { id: 'c', MainWeapon: 'GatlingIron', RocketsPerLaunch: 1, RocketWeapon: 'RocketSlow' }];
   assert.deepEqual([pdUsers({ weapons: ['Laser'] }, en), pdUsers({ weapons: ['Rocket'] }, en), pdUsers({}, en)].map(x => x.map(e => e.id)), [['a'], ['b'], []]);
   const r = await api('GET', '/api/projectile-damage', null, AUTH);
-  assert.equal(r.status, 200); assert.equal(r.json.projectiles.length, 26);
+  assert.equal(r.status, 200); assert.equal(r.json.projectiles.length, 27);
   assert.deepEqual(r.json.projectiles.find(p => p.id === 'Laser').damage, { SHIELD: 4, HULL: 0.3, ORGANIC: 1.5, GHOST: 0 });
   const { FIELDS } = require('../scripts/new_enemies.js');
   for (const w of FIELDS.find(f => f.key === 'MainWeapon' && f.kinds[0] === 'RD').options) assert.equal(r.json.projectiles.filter(p => p.weapons.includes(w)).length, 1, w);
   assert.equal((await api('PUT', '/api/projectile-damage', {}, AUTH)).status, 404, 'sola lettura');
   assert.deepEqual([r.json.bodies.length, r.json.bodies.find(b => b.id === 'Zanion').body], [15, 'ORGANIC']);
   fs.writeFileSync(f, JSON.stringify({ projectiles: [], bodies: [{ id: 'Zanion', body: 'SHIELD' }] })); assert.throws(() => readDamage(f), /tipo di corpo non valido per Zanion/);
+});
+
+test('T61 danno proiettili: velocità, durata, moduli e danno al secondo', async () => {
+  const { readDamage } = require('../scripts/new_enemies.js'), { pdDps, pdMismatch } = require('../new_enemies.js');
+  const f = path.join(tmp, 'pd2.json'), put = (...projectiles) => fs.writeFileSync(f, JSON.stringify({ projectiles: projectiles.map(p => ({ group: 'G', damage: {}, ...p })) }));
+  put({ id: 'A' }); assert.deepEqual(readDamage(f).projectiles[0].modules, []);
+  put({ id: 'A', lifetime: 0 }); assert.throws(() => readDamage(f), /lifetime non valido/);
+  put({ id: 'A', modules: ['M'] }, { id: 'B', modules: ['M'] }); assert.throws(() => readDamage(f), /M è sia in A sia in B/);
+  const d = (await api('GET', '/api/projectile-damage', null, AUTH)).json.projectiles, of = id => d.find(p => p.modules.includes(id));
+  assert.ok(d.every(p => p.startSpeed > 0 && p.maxSpeed >= p.startSpeed && p.lifetime > 0));
+  assert.deepEqual(['MOD10-Laser_S', 'MOD41-Gatling_S', 'MOD30b-StartingRocketLauncher', 'MOD50b-SonicMatterShooter_XS'].map(id => of(id).id), ['Laser', 'Gatling', 'Rocket', 'SonicMatter']);
+  const sg = d.find(p => p.id === 'SonicMatterGhost');
+  assert.deepEqual([sg.damage, sg.copyOf, sg.modules, of('MOD50-SonicMatterShooter_S').damage], [{ SHIELD: 0.5, HULL: 0.2, ORGANIC: 0.1, GHOST: 3 }, 'MOD50-SonicMatterShooter_S', [], { SHIELD: 1, HULL: 1, ORGANIC: 0.1, GHOST: 1 }], 'la copia non cambia la SHO-Gun');
+  // stessi valori della pagina Weapons, letti in un altro momento
+  for (const w of JSON.parse(fs.readFileSync(path.join(ROOT, 'data', 'new_weapons.json'), 'utf8')).items) { const p = d.find(x => x.weapons.includes(w.id)); assert.deepEqual([p.maxSpeed, p.lifetime], [w.MaxSpeed, w.Lifetime], w.id); }
+  // ogni modulo della tabella ha un proiettile e, dove la colonna DPS è compilata, il calcolo dà lo stesso numero
+  const mods = ['primary', 'secondary'].flatMap(k => JSON.parse(fs.readFileSync(path.join(ROOT, 'data', 'data_' + k + '.json'), 'utf8').replace(/^\uFEFF/, '')));
+  for (const m of mods) { assert.ok(of(m.ID), m.ID); if (m.DPS > 1) assert.ok(Math.abs(pdDps(m) - m.DPS) < 0.01, m.ID); }
+  const by = id => mods.find(m => m.ID === id);
+  assert.equal(pdDps(by('MOD50b-SonicMatterShooter_XS')), 10500);
+  assert.deepEqual([pdDps(by('MOD07-Gun_S_01')), pdDps(by('MOD12-RocketLauncher_M'))], [null, null], 'mai compilati');
+  assert.deepEqual([pdMismatch(by('MOD11-Laser_L'), of('MOD11-Laser_L')), pdMismatch(by('MOD10-Laser_S'), of('MOD10-Laser_S'))], [true, false]);
 });
 
 test('T58 pagina Weapons e dettagli dei pawn: lettura, controlli e testi', async () => {

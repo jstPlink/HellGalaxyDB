@@ -65,7 +65,7 @@ const FIELDS = [
     { key: 'bAlwaysHostileToPlayer', label: 'Sempre ostile al giocatore', group: 'Identità', bool: true, def: false }, // no = decide la fazione
   ]),
   ...only(['CR'], [{ key: 'BodyType', label: 'Tipo di corpo', group: 'Identità', options: Object.keys(BODIES), names: BODIES, def: 'ORGANIC' }]),
-  ...only(['GH'], [{ key: 'BodyType', label: 'Tipo di corpo', group: 'Identità', options: Object.keys(BODIES), names: BODIES, def: 'HULL' }]),
+  ...only(['GH'], [{ key: 'BodyType', label: 'Tipo di corpo', group: 'Identità', options: Object.keys(BODIES), names: BODIES, def: 'GHOST' }]),
   ...only(ALL, [
     { key: 'Integrity', label: 'Integrità', group: 'Vita', min: 1, def: 1000 },
     { key: 'Shield', label: 'Scudo', group: 'Vita', min: 0, def: 0 },
@@ -205,10 +205,13 @@ const DAMAGE_PATH = path.join(__dirname, '..', 'data', 'projectile_damage.json')
 const DAMAGE_TARGETS = ['SHIELD', 'HULL', 'ORGANIC', 'GHOST']; // ENTDamageBodyType
 function readDamage(file = DAMAGE_PATH) {
   if (!fs.existsSync(file)) return { source: '', projectiles: [], bodies: [] };
-  const d = JSON.parse(fs.readFileSync(file, 'utf8'));
+  const d = JSON.parse(fs.readFileSync(file, 'utf8')), owner = {};
   for (const p of d.projectiles) {
     if (!p.id || !p.group) throw new Error('data/projectile_damage.json: riga senza id o group');
     for (const [k, v] of Object.entries(p.damage)) if (!DAMAGE_TARGETS.includes(k) || !(v >= 0)) throw new Error(`data/projectile_damage.json, ${p.id}: ${k} non valido`);
+    // velocità in cm/s, durata in secondi, modules = ID dei moduli del giocatore che lo sparano
+    for (const k of ['startSpeed', 'maxSpeed', 'lifetime']) if (p[k] !== undefined && !(p[k] > 0)) throw new Error(`data/projectile_damage.json, ${p.id}: ${k} non valido`);
+    for (const m of p.modules = p.modules || []) { if (owner[m]) throw new Error(`data/projectile_damage.json: il modulo ${m} è sia in ${owner[m]} sia in ${p.id}`); owner[m] = p.id; }
   }
   // tipo di corpo delle creature, misurato in gioco
   for (const b of d.bodies = d.bodies || []) if (!b.id || !DAMAGE_TARGETS.includes(b.body) || b.body === 'SHIELD') throw new Error(`data/projectile_damage.json: tipo di corpo non valido per ${b.id || '(senza id)'}`);

@@ -156,19 +156,61 @@ function pdCell(v){
 }
 // Pawn che sparano questo proiettile ("weapons" = chiavi del catalogo armi).
 function pdUsers(p, enemies){ const w = p.weapons || []; return enemies.filter(e => neWeaponsOf(e).some(k => w.includes(k))); }
+// Moduli del giocatore: gli stessi dati, con le modifiche fatte nell'app, delle pagine Primary e Secondary.
+function pdModules(){ return [...PRIMARY_ITEMS, ...SECONDARY_ITEMS]; }
+// Danno al secondo di un modulo, con la stessa formula della colonna DPS: danno medio ÷ secondi tra i colpi × precisione × critici.
+// Si parte sempre dal danno perché per le SHO-Gun la colonna DPS è vuota. Danno 0 o 1 = dati mai compilati: null.
+function pdDps(m){
+  const n = k => Number(m[k]) || 0; if(!(n('BaseDamageMax') > 1 && n('Rate') > 0)) return null;
+  return (n('BaseDamageMin') + n('BaseDamageMax')) / 2 / n('Rate') * n('ProjectileAccuracy') * (1 + n('CritChance') * Math.max(0, n('CritDamage') - 1));
+}
+function pdModuleName(m){ return !m.Name || m.Name === '[C]' || m.Name === 'Not Found' ? m.ID : m.Name; }
+// Il tipo del modulo e quello del proiettile non corrispondono (per esempio un laser che spara proiettili da gatling).
+function pdMismatch(m, p){ const re = { Gatling: /^(Gatling|Gold)/, Laser: /^Laser/, Rocket: /^Rocket/, SonicShooter: /^SonicMatter/ }[m.WeaponClass]; return !!re && !re.test(p.id); }
+function pdSpeed(p){ return !p.maxSpeed ? '—' : (p.startSpeed < p.maxSpeed ? qeNum(p.startSpeed) + ' → ' : '') + qeNum(p.maxSpeed); }
+// Copia di un modulo che spara un altro proiettile (copyOf): in Unreal ha lo stesso nome e lo stesso ID dell'originale.
+function pdCopyName(p, all){ const m = all.find(x => x.ID === p.copyOf); return (m ? pdModuleName(m) : p.copyOf) + ' (copia)'; }
+// Moduli di un proiettile: in chiaro quelli con i dati compilati, gli altri contati (elenco nel suggerimento).
+function pdModulesCell(p, all){
+  if(p.copyOf) return '<td class="qe-first ne-where">' + escapeHtml(pdCopyName(p, all)) + '<div class="qe-dim">non è in negozi o inventario</div></td>';
+  const mine = all.filter(m => p.modules.includes(m.ID)), ok = mine.filter(m => pdDps(m) !== null), rest = p.modules.filter(id => !ok.some(m => m.ID === id));
+  const names = rest.map(id => { const m = mine.find(x => x.ID === id); return m && pdModuleName(m) !== id ? m.Name + ' (' + id + ')' : id; });
+  return '<td class="qe-first ne-where">' + (ok.map(m => '<span title="' + escapeHtml(m.ID) + '">' + escapeHtml(pdModuleName(m)) + '</span>').join(', ') || (rest.length ? '' : '—'))
+    + (rest.length ? '<div class="qe-dim" title="' + escapeHtml(names.join('\n')) + '">' + (ok.length ? '+ ' : '') + rest.length + ' senza danno compilato</div>' : '') + '</td>';
+}
 function renderProjectileDamage(){
-  const root = document.getElementById('panel-projdamage'), q = pdUi.search.trim().toLowerCase(), hit = p => !q || JSON.stringify([p.id, p.name, p.group, pdUsers(p, NE.items).map(e => [e.id, e.Name])]).toLowerCase().includes(q);
-  const groups = [...new Set(PD.projectiles.map(p => p.group))], rows = PD.projectiles.filter(hit);
-  qeKeepFocus(root, '<div class="toolbar">' + qeSearch('pdSearch', 'Cerca proiettile o pawn&hellip;', pdUi.search)
+  const root = document.getElementById('panel-projdamage'), q = pdUi.search.trim().toLowerCase(), all = pdModules(), mods = p => all.filter(m => p.modules.includes(m.ID));
+  const hit = p => !q || JSON.stringify([p.id, p.name, p.group, p.weapons, p.modules, mods(p).map(m => m.Name), pdUsers(p, NE.items).map(e => [e.id, e.Name])]).toLowerCase().includes(q);
+  const groups = [...new Set(PD.projectiles.map(p => p.group))], rows = PD.projectiles.filter(hit), th = l => '<th class="qe-first">' + neHeadHtml(l) + '</th>';
+  qeKeepFocus(root, '<div class="toolbar">' + qeSearch('pdSearch', 'Cerca proiettile, modulo, arma o pawn&hellip;', pdUi.search)
     + '<span class="qe-dim">Danno di un colpo = danno dell\'arma &times; il valore del bersaglio. &times; 1 è il danno pieno, &times; 0 nessun danno. Vale per il giocatore e per i nemici. Quando lo scudo cede, il danno rimasto passa al corpo con il valore del corpo. Valori letti dal gioco, sola lettura.</span></div>'
-    + (groups.map(g => { const r = rows.filter(p => p.group === g); return !r.length ? '' : '<h3 class="qe-h">' + escapeHtml(g) + '</h3><div class="table-shell"><div class="table-scroll"><table class="qe-table"><thead><tr><th>Proiettile</th>' + PD_TARGETS.map(t => '<th class="qe-first">' + t[1] + '</th>').join('') + '<th class="qe-first">Pawn che lo usano</th></tr></thead><tbody>'
-      + r.map(p => '<tr><td><strong>' + escapeHtml(p.name || p.id) + '</strong>' + (p.name ? '<div class="qe-dim mono">' + escapeHtml(p.id) + '</div>' : '') + '</td>' + PD_TARGETS.map(t => pdCell(p.damage[t[0]])).join('') + '<td class="qe-first">' + (pdUsers(p, NE.items).map(e => escapeHtml(neLabel(e))).join(', ') || '—') + '</td></tr>').join('') + '</tbody></table></div></div>'; }).join('')
-      || '<div class="qe-note">' + (PD.projectiles.length ? 'Nessun proiettile trovato.' : 'Dati non ancora letti dal gioco.') + '</div>') + pdBodies(q));
+    + (groups.map(g => { const r = rows.filter(p => p.group === g); return !r.length ? '' : '<h3 class="qe-h">' + escapeHtml(g) + '</h3><div class="table-shell"><div class="table-scroll"><table class="qe-table ne-table"><thead><tr><th>Proiettile</th>' + PD_TARGETS.map(t => th(t[1])).join('') + th('Velocità (cm/s)') + '<th>' + neHeadHtml('Durata (s)') + '</th>' + th('Moduli del giocatore') + th('Armi dei pawn') + th('Pawn che lo usano') + '</tr></thead><tbody>'
+      + r.map(p => '<tr><td><strong>' + escapeHtml(p.name || p.id) + '</strong>' + (p.name ? '<div class="qe-dim mono">' + escapeHtml(p.id) + '</div>' : '') + '</td>' + PD_TARGETS.map(t => pdCell(p.damage[t[0]])).join('')
+        + '<td class="num-cell nowrap qe-first"' + (p.startSpeed < p.maxSpeed ? ' title="Parte alla prima velocità e accelera fino alla seconda"' : '') + '>' + pdSpeed(p) + '</td><td class="num-cell" title="Dopo questo tempo il proiettile sparisce">' + qeNum(p.lifetime, 2) + '</td>' + pdModulesCell(p, all)
+        + '<td class="qe-first">' + ((p.weapons || []).map(escapeHtml).join(', ') || '—') + '</td><td class="qe-first ne-where">' + (pdUsers(p, NE.items).map(e => escapeHtml(neLabel(e))).join(', ') || '—') + '</td></tr>').join('') + '</tbody></table></div></div>'; }).join('')
+      || '<div class="qe-note">' + (PD.projectiles.length ? 'Nessun proiettile trovato.' : 'Dati non ancora letti dal gioco.') + '</div>') + pdModuleTables(q, all) + pdBodies(q));
+}
+// Danno al secondo di ogni modulo su ogni bersaglio, dal più forte; in fondo, chiusi, i moduli senza dati.
+function pdModuleTables(q, all){
+  const rows = all.map(m => ({ m, p: PD.projectiles.find(p => p.modules.includes(m.ID)), dps: pdDps(m) }))
+    .concat(PD.projectiles.filter(p => p.copyOf).flatMap(p => all.filter(m => m.ID === p.copyOf).map(m => ({ m, p, dps: pdDps(m) }))))
+    .filter(r => r.p && (!q || JSON.stringify([r.m.ID, r.m.Name, r.m.WeaponClass, r.p.id, r.p.name]).toLowerCase().includes(q)));
+  const ok = rows.filter(r => r.dps !== null).sort((a, b) => b.dps - a.dps), no = rows.filter(r => r.dps === null); if(!rows.length) return '';
+  const first = r => '<td class="nowrap"><strong>' + escapeHtml(r.p.copyOf ? pdCopyName(r.p, all) : pdModuleName(r.m)) + '</strong>' + (pdModuleName(r.m) !== r.m.ID ? '<div class="qe-dim mono">' + escapeHtml(r.m.ID) + '</div>' : '') + '</td><td>' + escapeHtml(r.m.WeaponClass) + '</td>'
+    + '<td' + (pdMismatch(r.m, r.p) ? ' style="color:var(--r-legendary);font-weight:600" title="Il tipo del modulo non corrisponde al proiettile che spara"' : '') + '>' + escapeHtml(r.p.name || r.p.id) + (pdMismatch(r.m, r.p) ? ' (diverso dal tipo)' : '') + '</td>';
+  const table = (head, body) => '<div class="table-shell"><div class="table-scroll"><table class="qe-table ne-table"><thead><tr><th>Modulo</th><th>Tipo</th><th>Proiettile</th>' + head + '</tr></thead><tbody>' + body + '</tbody></table></div></div>';
+  return '<h3 class="qe-h">Danno al secondo dei moduli del giocatore</h3><div class="qe-dim" style="margin-bottom:8px">Danno al secondo di un solo modulo &times; il valore del bersaglio. Conta danno medio, cadenza, precisione e colpi critici; non conta surriscaldamento, munizioni e ricarica, quindi nel gioco può essere più basso. La colonna Fantasmi vale per i nuovi GH_; i fantasmi originali contano come Scafo. Segue le modifiche fatte in Modules.</div>'
+    + (ok.length ? table('<th class="qe-first">' + neHeadHtml('Danno pieno') + '</th>' + PD_TARGETS.map(t => '<th class="qe-first">' + t[1] + '</th>').join(''), ok.map(r => '<tr>' + first(r) + '<td class="num-cell qe-first">' + qeNum(r.dps) + '</td>' + PD_TARGETS.map(t => pdDpsCell(r.dps, r.p.damage[t[0]])).join('') + '</tr>').join('')) : '')
+    + (no.length ? '<details class="pd-empty"' + (q ? ' open' : '') + ' style="margin-top:10px"><summary class="qe-dim" style="cursor:pointer">Moduli senza danno compilato (' + no.length + ')</summary><div class="qe-dim" style="margin:8px 0">Nei dati il danno è 0 o 1: non è un valore reale, va ancora scritto.</div>' + table('', no.map(r => '<tr>' + first(r) + '</tr>').join('')) + '</details>' : '');
+}
+function pdDpsCell(dps, mult){
+  const v = mult === undefined ? 1 : mult, e = pdEffect(mult), c = { 'più danno': 'var(--good)', 'meno danno': 'var(--r-legendary)', immune: 'var(--danger)' }[e];
+  return '<td class="num-cell nowrap qe-first" title="' + qeNum(dps) + ' × ' + qeNum(v, 2) + '"' + (c ? ' style="color:' + c + ';font-weight:600"' : '') + '>' + qeNum(dps * v) + '</td>';
 }
 // Quale colonna dei danni vale per ogni creatura (tipo di corpo misurato in gioco).
 function pdBodies(q){
   const rows = PD.bodies.filter(b => !q || (b.id + ' ' + pdBodyName(b.body)).toLowerCase().includes(q)); if(!rows.length) return '';
-  return '<h3 class="qe-h">Tipo di corpo delle creature</h3><div class="qe-dim" style="margin-bottom:8px">Dice quale colonna usare quando si colpisce il corpo. Misurato in gioco il 30/12/2026. I raider nuovi hanno tutti corpo Scafo. Anche i fantasmi risultano Scafo, ma hanno un calcolo del danno proprio, non ancora provato. Non misurati: Whale, Snake, Jellyfish e navi capitali.</div>'
+  return '<h3 class="qe-h">Tipo di corpo delle creature</h3><div class="qe-dim" style="margin-bottom:8px">Dice quale colonna usare quando si colpisce il corpo. Misurato in gioco il 30/12/2026. I raider nuovi hanno tutti corpo Scafo. I fantasmi originali contano come Scafo; quelli nuovi (GH_) usano la colonna Fantasmi. Non misurati: Whale, Snake, Jellyfish e navi capitali.</div>'
     + '<div class="table-shell" style="max-width:520px"><div class="table-scroll"><table class="qe-table"><thead><tr><th>Creatura</th><th class="qe-first">Colonna dei danni</th></tr></thead><tbody>' + rows.map(b => '<tr><td><strong>' + escapeHtml(b.id.replace(/_/g, ' ')) + '</strong></td><td class="qe-first">' + pdBodyName(b.body) + '</td></tr>').join('') + '</tbody></table></div></div>';
 }
 function pdBodyName(b){ return (PD_TARGETS.find(t => t[0] === b) || ['', b])[1]; }
@@ -305,4 +347,4 @@ function neInit(){
     else if(td && !e.target.closest('input,select')) { const n = row.dataset.attack; if(n === undefined) neEdit(td, id, neField(id, td.dataset.k)); else neEdit(td, id, NE.attackFields.find(f => f.key === td.dataset.k), Number(n)); }
   });
 }
-if(typeof module !== 'undefined') module.exports = { neStats, neKind, neWeaponClass, neNextNumber, neFormName, neHead, pdEffect, pdUsers, nsText, csPair, neWeaponsOf, neLabel };
+if(typeof module !== 'undefined') module.exports = { neStats, neKind, neWeaponClass, neNextNumber, neFormName, neHead, pdEffect, pdUsers, pdDps, pdMismatch, nsText, csPair, neWeaponsOf, neLabel };

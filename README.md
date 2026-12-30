@@ -172,6 +172,12 @@ Sul PC dove lavori con l'Editor Unreal: nell'app clic su **"Agente: non connesso
 - **Controlli**: segnala valori fuori elenco, chiavi mancanti e righe orfane (sola lettura).
 - Gli indirizzi dei fogli Google sono già nell'app (`scripts/sheets_defaults.json`): "Scarica dal foglio" funziona anche sul NAS.
 
+## Novità v0.2.26 (2026-12-30)
+
+- **Danno proiettili**: per ogni proiettile si vedono anche velocità, durata, moduli del giocatore e armi dei pawn che lo usano.
+- **Danno al secondo dei moduli**: nuova tabella nella stessa pagina, con il danno di ogni modulo su scudo, scafo, creature e fantasmi. Segue le modifiche fatte in Modules. I moduli con danno 0 o 1 sono in un elenco a parte, "senza danno compilato".
+- **Fantasmi**: Alter Mask e Alter Crawler hanno ora corpo Fantasma, quindi laser, gatling e razzi non li feriscono. Aggiunto il proiettile Sonic Matter per fantasmi, una copia della SHO-Gun che fa loro il triplo.
+
 ## Novità v0.2.25 (2026-12-30)
 - **New Enemies › Pawns**: è la tabella modificabile di prima, con il nome giusto. La pagina Pawns in sola lettura non c'è più; misure, punti di sparo e contenuto del bottino si leggono passando il mouse su ID e Regola del bottino.
 - 18 pawn nuovi: 11 navi di The Core, 5 creature e 2 fantasmi (`GH_`). Raider, creature e fantasmi hanno ognuno la propria tabella; gli attacchi speciali delle creature sono una riga ciascuno, modificabili.
