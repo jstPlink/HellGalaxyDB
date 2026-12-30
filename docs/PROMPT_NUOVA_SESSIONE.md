@@ -1,5 +1,7 @@
 # Prompt per riprendere il lavoro in una nuova sessione
 
+> **Superato (2026-12-30).** Il testo qui sotto è della v0.2.15. Per riprendere basta scrivere: "Leggi CLAUDE.md e docs/STATO-ATTUALE.md, poi continua dai prossimi lavori".
+
 Ultimo aggiornamento: **2026-12-29** (repository alla v0.2.15). Copiare il blocco qui sotto come primo messaggio della nuova sessione (cartella di lavoro: la cartella del repository HellGalaxyDB; fare `git status` e `git log` per vedere cosa è committato).
 
 ````

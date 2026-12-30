@@ -5,6 +5,7 @@ Primarie/Secondarie, Produttori) del gioco, con export immagini per Unreal e
 un accenno di sincronizzazione Google Sheet (ancora mockup). I dati vivono in
 un database SQLite reale, letti e scritti da un piccolo server Node.
 
+> **Per riprendere il lavoro, anche da un altro PC: `docs/STATO-ATTUALE.md`.**
 > Documentazione tecnica completa (API, schema DB, deploy, piani): `docs/DOCUMENTAZIONE.md`.
 
 ## Struttura
@@ -88,10 +89,9 @@ Nel `docker-compose.yml` c'è un servizio `cloudflared` commentato: decommentalo
 e incolla il token del tunnel al posto di `INCOLLA_QUI_IL_TOKEN`. Nel
 dashboard Zero Trust il Public Hostname deve puntare a `http://hellgalaxy:8936`.
 
-**Attenzione: il tool non ha nessuna autenticazione.** Chi conosce l'URL
-pubblico può leggere e modificare tutto (le API `PUT`/`DELETE`, il ripristino
-globale) e scaricare anche `data/hellgalaxy.db`. Metti una policy Cloudflare
-Access (login via email) davanti all'hostname prima di renderlo pubblico.
+**Attenzione:** le API sono protette solo se è impostato `HG_API_TOKEN` (la
+password chiesta una volta dal browser). Senza, chi conosce l'URL può leggere e
+modificare tutto: non pubblicare l'app senza password.
 
 ## Entità dal foglio Google
 
@@ -120,16 +120,15 @@ Test automatici del tool: `node --test tests/tool_tests.js`.
 
 ## Continuare su un altro computer
 
-Il progetto usa Seafile per sincronizzare l'intera cartella (incluso
-`data/hellgalaxy.db` e `images/`) tra i computer, quindi non serve ricopiare o
-ricollegare nulla manualmente: basta aprire la cartella sincronizzata e
-lanciare `node server.js` lì.
+I dati veri stanno nell'app online: da qualunque PC basta aprirla nel browser.
+Per il codice si clona il repository; il database che contiene è solo quello di
+partenza. Passi completi, agente compreso: `docs/STATO-ATTUALE.md`.
 
 **Importante**: tieni il server acceso su un solo computer alla volta.
 `hellgalaxy.db` è un file SQLite: se la sincronizzazione lo riscrive mentre un
 altro processo lo ha aperto (o mentre è a metà di una scrittura), rischia la
 corruzione. Prima di passare a un altro computer, chiudi il server (Ctrl+C) e
-aspetta che Seafile finisca di sincronizzare.
+aspetta che la sincronizzazione della cartella, se la usi, sia finita.
 
 ## Se aggiorni i CSV in `data/`
 
@@ -264,6 +263,9 @@ Sul PC dove lavori con l'Editor Unreal: nell'app clic su **"Agente: non connesso
 
 ## Sincronizzazione a due vie (v0.2.8)
 Lavori in locale come se fossi sul server: le tue modifiche arrivano al server e quelle dei colleghi arrivano da te (ogni 20 secondi), sempre solo le righe cambiate. Se la stessa riga è cambiata da entrambe le parti compare un avviso rosso su **Impostazioni → Sincronizzazione con il server**: scegli "Mantieni la mia" o "Prendi quella del server". Il commit/push serve solo per le novità del codice, non per i dati. In Impostazioni ci sono anche i **backup** del database (giornalieri alle 03:00, a mano, e prima di ogni "Applica su Unreal"). Il pulsante rosso **Da risolvere** elenca gli errori dei dati.
+
+## Tutti i dati del gioco collegati a Unreal (v0.2.31)
+**Scrivi Unreal** apre il confronto fra app e progetto, una sezione alla volta: entità, moduli, corpi nave, cargo, item, quest, passi, identities, stazioni, DA_SUI, eventi e testi. Per ogni valore scegli se prenderlo da Unreal o inviarlo. Gli invii restano in memoria nell'Editor: li salvi tu. Cosa si può inviare e cosa è solo lettura: `docs/STATO-ATTUALE.md`.
 
 ## Pawn e avamposti collegati a Unreal (v0.2.29)
 Con l'agente avviato e l'Editor aperto, senza Play: modifica i valori nell'app, premi **Confronta con Unreal**, scegli cosa inviare o prendere e conferma. I valori arrivano nell'Editor ma non sono salvati: per tenerli premi Ctrl+Maiusc+S. In Outpost Conquest serve aperto il livello dell'avamposto; la catena inviata non cambia il gioco finché non viene collegata al livello.

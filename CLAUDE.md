@@ -1,6 +1,6 @@
 # HellGalaxyDB
 
-Documentazione tecnica: `docs/DOCUMENTAZIONE.md` (leggila prima di lavorare). Guida d'uso rapida: `README.md`. Piano per l'invio dei dati a Unreal (tasto nell'app): `docs/PIANO_PUSH_UNREAL.md` (leggilo prima di toccare qualsiasi cosa legata a Unreal).
+Stato attuale e prossimi lavori: `docs/STATO-ATTUALE.md` (leggilo per primo). Documentazione tecnica: `docs/DOCUMENTAZIONE.md` (leggila prima di lavorare). Guida d'uso rapida: `README.md`. Piano per l'invio dei dati a Unreal (tasto nell'app): `docs/PIANO_PUSH_UNREAL.md` (leggilo prima di toccare qualsiasi cosa legata a Unreal).
 
 Altri documenti da leggere: `docs/INTERVENTI_UNREAL.md` (tutto ciò che richiede modifiche reali a Unreal, non eseguito), `docs/LOCALIZZAZIONE.md` (fogli di localizzazione/eventi e DataTable), `docs/AUDIT_UNREAL_2026-10-07.md` (letture da Unreal), `docs/DOCUMENTAZIONE.md` §0 (stato) e §0b (domande in sospeso), `docs/PROMPT_NUOVA_SESSIONE.md` (prompt per riprendere).
 
