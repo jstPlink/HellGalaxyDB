@@ -26,6 +26,8 @@ on:
       - scripts/unreal/outpost_sync.py
       - scripts/unreal_difficulty.js
       - scripts/unreal/difficulty_sync.py
+      - scripts/unreal_data.js
+      - scripts/unreal/assets_sync.py
       - scripts/migrate_identities_to_db.js
       - scripts/migrate_entities_to_db.js
       - scripts/sheet_mappings.js

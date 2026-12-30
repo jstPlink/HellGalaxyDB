@@ -137,7 +137,17 @@ module.exports = function createTabsHandler({ db, sendJson, readJsonBody, SheetE
     return report;
   }
 
-  return async function handle(req, res, urlPath, query) {
+  // Modifica di una riga: usata dalle modifiche a mano e dai valori presi da Unreal.
+  function update(tab, id, fields) {
+    const cur = JSON.parse(q.get.get(tab, id).current_json);
+    for (const [k, v] of Object.entries(fields)) {
+      if (k === ID_KEY || k === SECTION_KEY || !(k in cur)) continue;
+      cur[k] = v === null || v === undefined ? '' : String(v);
+    }
+    q.updateCur.run(JSON.stringify(cur), new Date().toISOString(), tab, id);
+    return payload(q.get.get(tab, id));
+  }
+  async function handle(req, res, urlPath, query) {
     let m;
     if ((m = urlPath.match(/^\/api\/tabs\/(cargo|items)$/)) && req.method === 'GET') { sendJson(res, 200, getAll(m[1])); return true; }
     if ((m = urlPath.match(/^\/api\/tabs\/(cargo|items)\/reset-all$/)) && req.method === 'POST') {
@@ -145,16 +155,8 @@ module.exports = function createTabsHandler({ db, sendJson, readJsonBody, SheetE
     }
     if ((m = urlPath.match(/^\/api\/tabs\/(cargo|items)\/([^/]+)$/)) && req.method === 'PUT') {
       const id = decodeURIComponent(m[2]);
-      const row = q.get.get(m[1], id);
-      if (!row) { sendJson(res, 404, { error: 'riga non trovata' }); return true; }
-      const body = await readJsonBody(req);
-      const cur = JSON.parse(row.current_json);
-      for (const [k, v] of Object.entries(body.fields || {})) {
-        if (k === ID_KEY || k === SECTION_KEY || !(k in cur)) continue;
-        cur[k] = v === null || v === undefined ? '' : String(v);
-      }
-      q.updateCur.run(JSON.stringify(cur), new Date().toISOString(), m[1], id);
-      sendJson(res, 200, payload(q.get.get(m[1], id))); return true;
+      if (!q.get.get(m[1], id)) { sendJson(res, 404, { error: 'riga non trovata' }); return true; }
+      sendJson(res, 200, update(m[1], id, (await readJsonBody(req)).fields || {})); return true;
     }
     if ((m = urlPath.match(/^\/api\/tabs\/(cargo|items)\/([^/]+)\/revert$/)) && req.method === 'POST') {
       const id = decodeURIComponent(m[2]);
@@ -174,5 +176,6 @@ module.exports = function createTabsHandler({ db, sendJson, readJsonBody, SheetE
       return true;
     }
     return false;
-  };
+  }
+  return Object.assign(handle, { update });
 };

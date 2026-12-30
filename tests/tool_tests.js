@@ -75,7 +75,7 @@ function startMockMcp() {
       if (m.method === 'notifications/initialized') { res.writeHead(202); return res.end(); }
       if (m.method === 'tools/call') {
         mcpCalls.push({ session: req.headers['mcp-session-id'], name: m.params.name, args: m.params.arguments });
-        if (/Pawn semplificati e Combat Styles|Outpost Conquest \(v0\.2\.29\)|DA_DifficultyConfig, il file/.test(m.params.arguments.code) && mcpSync) {
+        if (/Pawn semplificati e Combat Styles|Outpost Conquest \(v0\.2\.29\)|DA_DifficultyConfig, il file|Entities, Modules, Cargo\/Loot e Items \(v0\.2\.31\)/.test(m.params.arguments.code) && mcpSync) {
           const c = /run\("([^"]+)", apply=(True|False)\)\s*$/.exec(m.params.arguments.code);
           return send({ jsonrpc: '2.0', id: m.id, result: { content: [{ type: 'text', text: JSON.stringify({ success: true, output: JSON.stringify(mcpSync(JSON.parse(Buffer.from(c[1], 'base64').toString('utf8')), c[2] === 'True')), saved_packages: [] }) }] } });
         }
@@ -1707,4 +1707,58 @@ test('T69 Difficoltà e Unreal: confronto, invio, lettura, limiti, Play in corso
     delete ue[C + '.Easy']; assert.deepEqual((await prev()).missing, [C + '.Easy']);
     state = 'asset'; assert.equal((await api('POST', G + '/unreal/preview', {}, AUTH)).status, 404);
   } finally { mcpSync = null; await api('POST', G + '/reset-all', null, AUTH); }
+});
+
+test('T70 Entities, Modules, Cargo/Loot e Items con Unreal: confronto per sezione, invio, lettura, limiti', async () => {
+  if (!mcp || !mcp.listening) await startMockMcp();
+  // copia completa dei dati: il database degli altri test parte con Modules, Cargo e Items vuoti
+  const full = path.join(tmp, 'full.db'); fs.copyFileSync(path.join(ROOT, 'data', 'hellgalaxy.db'), full); await stopServer(); await startServer({ HG_DB_PATH: full });
+  const { AREAS, toUnreal } = require('../scripts/unreal_data'), ue = {}; let play = false;
+  // Unreal finto con gli stessi valori dell'app (celle vuote = valore neutro)
+  const load = async () => ({ entities: (await api('GET', '/api/entities', null, AUTH)).json.items, modules: (await api('GET', '/api/modules-sheet', null, AUTH)).json.items, cargo: (await api('GET', '/api/tabs/cargo', null, AUTH)).json.items, items: (await api('GET', '/api/tabs/items', null, AUTH)).json.items });
+  const app = await load();
+  for (const [area, rows] of Object.entries(app)) { assert.ok(rows.length, area); for (const r of rows) for (const x of AREAS[area].fields(r)) { const v = toUnreal(x, r[x.key]); (ue[x.asset + r['(ID)']] = ue[x.asset + r['(ID)']] || {})[x.prop] = v === undefined ? (x.type === 'number' ? 0 : x.type === 'bool' ? false : x.type === 'text' ? '' : null) : x.type === 'enum' ? v.toUpperCase() : v; } }
+  mcpSync = (p, apply) => {
+    if (apply && play) return { error: 'play' };
+    const o = { error: '', rows: {}, absent: [], duplicates: [], extra: { EDA_: ['EDA_SoloUnreal'] }, missing: [], written: [], skipped: [], unsaved: [], not_dirty: [] };
+    for (const r of p.rows) {
+      if (!ue[r.asset]) { o.absent.push(r.asset); continue; }
+      o.rows[r.asset] = Object.fromEntries(r.props.map(k => [k, ue[r.asset][k]]));
+      for (const [k, v] of Object.entries(r.set || {})) if (JSON.stringify(ue[r.asset][k]) !== JSON.stringify(r.was[k])) o.skipped.push({ asset: r.asset, prop: k, reason: 'cambiato' }); else { ue[r.asset][k] = v; o.written.push({ asset: r.asset, prop: k, value: v }); }
+    }
+    return o;
+  };
+  const prev = async areas => (await api('POST', '/api/unreal-data/preview', { areas }, AUTH)).json, apply = b => api('POST', '/api/unreal-data/apply', b, AUTH);
+  const E = app.entities.find(e => e.Label && !e.Label.includes('[C]') && e.BasePrice)['(ID)'], C = app.cargo.find(c => c.StackValue)['(ID)'], M = app.modules.find(m => Number(m.HullIntegrity) > 0)['(ID)'];
+  const ent = async () => (await load()).entities.find(e => e['(ID)'] === E);
+  try {
+    let d = await prev();
+    assert.deepEqual(d.diffs.filter(x => x.side === 'app' || x.side === 'both').filter(x => x.kind !== 'entities'), []);
+    assert.deepEqual([d.parts.map(p => p.area), d.absent, d.invalid], [['entities', 'modules', 'cargo', 'items'], [], []]); assert.ok(d.compared > 3000);
+    const start = d.diffs.length; assert.equal(start, 0, JSON.stringify(d.diffs.slice(0, 3)));
+    await api('PUT', '/api/entities/' + encodeURIComponent(E), { fields: { BasePrice: '4321' } }, AUTH);
+    ue['EDA_' + E].label = 'Nome da Unreal'; ue['SMDA_' + M].hull_integrity = 77; ue['LDA_' + C].attractable = !ue['LDA_' + C].attractable; ue['EDA_' + E].icon = { other: 'MaterialInstance X' };
+    d = await prev(); const side = Object.fromEntries(d.diffs.map(x => [x.id + '.' + x.key, x.side]));
+    assert.deepEqual(side, { [E + '.BasePrice']: 'app', [E + '.Label']: 'unreal', [M + '.HullIntegrity']: 'unreal', [C + '.Attractable']: 'unreal' }, 'il materiale al posto dell\'icona non è una differenza');
+    assert.equal((await prev(['cargo'])).parts.length, 1);
+    const pick = key => d.diffs.filter(x => x.key === key).map(({ kind, id, key, was }) => ({ kind, id, key, was }));
+    play = true; let r = await apply({ send: pick('BasePrice') }); assert.deepEqual([r.status, r.json.code], [409, 'play']); play = false;
+    r = await apply({ send: pick('BasePrice'), take: [...pick('Label'), ...pick('HullIntegrity'), ...pick('Attractable')] });
+    assert.deepEqual([r.json.written.length, r.json.taken.length, r.json.skipped, ue['EDA_' + E].base_price], [1, 3, [], 4321]);
+    const now = await load(); assert.deepEqual([(await ent()).Label, now.modules.find(m => m['(ID)'] === M).HullIntegrity], ['Nome da Unreal', '77']);
+    assert.equal(now.cargo.find(c => c['(ID)'] === C).Attractable, ue['LDA_' + C].attractable ? 'TRUE' : 'FALSE');
+    d = await prev(); assert.deepEqual(d.diffs, []);
+    // cambiato in Unreal dopo il confronto: non si scrive
+    await api('PUT', '/api/entities/' + encodeURIComponent(E), { fields: { BasePrice: '10' } }, AUTH); d = await prev(); ue['EDA_' + E].base_price = 5; r = await apply({ send: pick('BasePrice') });
+    assert.deepEqual([r.json.written.length, r.json.skipped.length, ue['EDA_' + E].base_price], [0, 1, 5]);
+    d = await prev(); assert.equal(d.diffs[0].side, 'both');
+    // cella vuota: non decide, si può solo prendere
+    await api('PUT', '/api/entities/' + encodeURIComponent(E), { fields: { BasePrice: '' } }, AUTH); d = await prev(); assert.deepEqual([d.diffs[0].canSend, d.diffs[0].canTake], [false, true]);
+    await api('PUT', '/api/entities/' + encodeURIComponent(E), { fields: { BasePrice: 'dieci' } }, AUTH); d = await prev(); assert.equal(d.invalid.length, 1);
+    delete ue['CIDA_' + C]; assert.deepEqual((await prev(['cargo'])).absent, ['CIDA_' + C]);
+    for (const bad of [{ send: [{ kind: 'boh', id: E, key: 'Label', was: 1 }] }, { send: [{ kind: 'entities', id: E, key: '(ID)', was: 1 }] }, { take: [{ kind: 'entities', id: 'Boh', key: 'Label', was: 'x' }] }]) assert.equal((await apply(bad)).status, 400);
+    assert.equal((await api('POST', '/api/unreal-data/preview', { areas: ['constructor'] }, AUTH)).status, 400);
+  } finally {
+    mcpSync = null; await stopServer(); await startServer();
+  }
 });

@@ -33,8 +33,8 @@ const CALL_RE = new RegExp(`^([a-z_]+)\\(\\s*(?:${ITEM}(?:\\s*,\\s*${ITEM})*)?\\
 const ALLOWED_FUNCS = new Set(['read', 'inventory', 'run', 'check', 'delete', 'export_all', 'import_one', 'export_batch']);
 const WRITE_FUNCS = new Set(['delete', 'import_one']);
 // Scritture consentite senza HG_UE_ALLOW_WRITE (richiesta dell'utente, 2026-12-30: collegare solo nemici e Outpost Conquest). Toccano solo i
-// Data Asset di SimplifiedEnemies, le catene degli avamposti e DA_DifficultyConfig (chiesto il 2026-12-30), in memoria e senza salvare. Tutte le altre restano bloccate.
-const SCOPED_WRITES = new Set(['enemies_sync.py', 'outpost_sync.py', 'difficulty_sync.py']);
+// Data Asset di SimplifiedEnemies, le catene degli avamposti DA_DifficultyConfig e i Data Asset di entità, moduli, cargo e item (chiesti il 2026-12-30), in memoria e senza salvare. Tutte le altre restano bloccate.
+const SCOPED_WRITES = new Set(['enemies_sync.py', 'outpost_sync.py', 'difficulty_sync.py', 'assets_sync.py']);
 
 function loadScripts() {
   return fs.readdirSync(SCRIPT_DIR).filter(f => f.endsWith('.py')).map(f => ({ file: f, text: norm(fs.readFileSync(path.join(SCRIPT_DIR, f), 'utf8')) }));

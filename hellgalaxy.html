@@ -639,7 +639,7 @@
       <button class="btn" id="historyBtn" title="Cronologia delle modifiche: chi ha cambiato cosa e quando, con il valore prima e dopo">Cronologia</button>
       <span class="dirty-pill" id="dirtyPill"><span class="dot"></span><span id="dirtyLabel">Nessuna modifica</span></span>
       <button class="btn go" id="syncUnrealBtn" title="Legge Unreal (sola lettura) e mostra le discrepanze tra l'app e il progetto. Parte da solo al login.">Leggi Unreal</button>
-      <button class="btn go" id="projUpdBtn" title="Scrive in Unreal i soli dati cambiati nell'app: Data Asset, DataTable, Blueprint, poi server (con stato di ogni passo). Prima verifica che Unreal non sia cambiato.">Scrivi Unreal</button>
+      <button class="btn go" id="projUpdBtn" title="Confronta Entities, Modules, Items e Cargo/Loot con Unreal e invia solo i valori che scegli. In Unreal restano da salvare.">Scrivi Unreal</button>
           <button class="btn" id="userBtn" onclick="hgSwitchUser()" title="Utente attuale: clic per cambiare utente"><span id="userLabel"></span></button>
 </div>
   </header>
@@ -5095,7 +5095,7 @@ async function startProjUpd(mode){
   catch(err){ showToast('Impossibile avviare: ' + err.message); return; }
   pollProjUpd();
 }
-document.getElementById('projUpdBtn').addEventListener('click', pollProjUpd);
+document.getElementById('projUpdBtn').addEventListener('click', () => ueCompare('data'));
 
 /* ---- Elenco delle modifiche fatte in locale (clic su "N modifiche in sospeso") ---- */
 function collectLocalChanges(){

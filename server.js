@@ -688,6 +688,9 @@ const newEnemies = require('./scripts/new_enemies').create({ db, sendJson, readJ
 // Confronto e invio dei pawn semplificati a Unreal (via agente): va creato dopo le tabelle di new_enemies.
 const unrealEnemies = require('./scripts/unreal_enemies').create({ db, sendJson, readJsonBody, bridge: unreal });
 const unrealDifficulty = require('./scripts/unreal_difficulty').create({ db, sendJson, readJsonBody, bridge: unreal, parameters: () => require('./scripts/new_enemies').readDifficulty().parameters });
+// Entities, Modules, Cargo/Loot e Items: confronto e invio valore per valore; ciò che si prende da Unreal passa dalle stesse funzioni delle modifiche a mano.
+const unrealData = require('./scripts/unreal_data').create({ db, sendJson, readJsonBody, bridge: unreal,
+  save: (area, id, fields) => (area === 'entities' ? updateEntity(id, fields) : area === 'modules' ? updateModuleSheet(id, fields) : tabsHandler.update(area, id, fields)) });
 // Righe nuove/eliminate dall'app (ENTITIES, MODULES, CARGO/LOOT, ITEMS)
 const translations = require('./scripts/translations')({ db, sendJson, readJsonBody });
 const unlockConditions = require('./scripts/unlock_conditions')({ db, sendJson, readJsonBody });
@@ -983,6 +986,7 @@ const server = http.createServer(async (req, res) => {
     if (await outpostConquest(req, res, urlPath)) return;
     if (await unrealEnemies(req, res, urlPath)) return;
     if (await unrealDifficulty(req, res, urlPath)) return;
+    if (await unrealData(req, res, urlPath)) return;
     if (await newEnemies(req, res, urlPath)) return;
 
     if (urlPath === '/api/enemies' && req.method === 'GET') {
