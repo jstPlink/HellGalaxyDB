@@ -1868,3 +1868,27 @@ test('T71 Quest, passi, identities, corpi, stazioni, DA_SUI, eventi e testi con 
     ro.prepare("UPDATE grid_rows SET cells_json = ? WHERE tab = 'quest' AND row_no = ?").run(JSON.stringify(pc), ph.row_no); assert.ok(!(await prev('loc')).diffs.some(x => x.id === 'quest|SY00Q01_A_0'));
   } finally { mcpSync = null; ro.close(); await stopServer(); await startServer(); }
 });
+
+test('progressione: ordine della storia, sblocchi, nave migliore e battaglie', () => {
+  const { pgStory, pgLoadout, pgEffective, pgCompute, PG_STATIONS, PG_CENSUS } = require('../progression.js'), { DatabaseSync } = require('node:sqlite'), db = new DatabaseSync(path.join(ROOT, 'data', 'hellgalaxy.db'), { readOnly: true });
+  const J = t => db.prepare('SELECT current_json j FROM ' + t).all().map(r => JSON.parse(r.j)), grid = t => db.prepare('SELECT cells_json j FROM grid_rows WHERE tab = ?').all(t).map(r => JSON.parse(r.j)), locks = new Map(grid('stationlocks').map(r => [r[0], r]));
+  const d = { quests: J('quests'), steps: J('quest_steps'), enemies: J('enemies'), archetypes: J('archetypes'), tierScaling: require('../data/quest_enemy.json').reference.tierScaling, projectiles: require('../data/projectile_damage.json').projectiles, stations: grid('stationrules').map(r => ({ id: r[0], event: r[9] })),
+    modules: db.prepare('SELECT category, current_json j FROM modules').all().map(r => { const item = JSON.parse(r.j), l = locks.get(item.ID); return { category: r.category, item, sold: !!l && l[8] === 'TRUE', rules: l && l[2] ? [l[2]] : [] }; }) };
+  db.close();
+  // un passo che aspetta altre quest le fa giocare prima di sé; una quest senza requisito non entra nella catena
+  const q = (id, preRequisite) => ({ id, preRequisite, label: 'MANDATORY' }), s = (id, questId, ord, ...ev) => ({ id, questId, ord, tasks: [{ events: ev.map(e => ({ ev: e })) }] });
+  const st = pgStory([q('Q0', 'EV_START'), q('Q1', 'EV_QE_Q0'), q('Q2', 'EV_TC_Q1_A'), q('Q9', null)], [s('Q0_A', 'Q0', 0), s('Q1_A', 'Q1', 0), s('Q1_B', 'Q1', 1, 'EV_QE_Q2'), s('Q2_A', 'Q2', 0)]);
+  assert.deepEqual([st.order.map(x => x.id), st.left], [['Q0_A', 'Q1_A', 'Q2_A', 'Q1_B'], ['Q9']]);
+  // la scelta delle armi è la migliore: confronto con tutte le combinazioni
+  const guns = [{ size: 1, power: 3, hull: 600, shield: 600 }, { size: 1, power: 2, hull: 150, shield: 2000 }, { size: 2, power: 1, hull: 1000, shield: 1000 }, { size: 3, power: 3, hull: 600, shield: 8000 }], base = { hull: 1700, shield: 1700 }, body = { SocketValue: 12, MaxP2: 5, MaxP3: 2, Power: 18 };
+  let top = 0; for (let a = 0; a <= 10; a++) for (let b = 0; a + b <= 10; b++) for (let m = 0; m <= 5; m++) for (let l = 0; l <= 2; l++) if (a + b + 2 * m + 4 * l <= 10 && m + 2 * l <= 5 && 3 * a + 2 * b + m + 3 * l <= 15) top = Math.max(top, pgEffective(1700 + 600 * a + 150 * b + 1000 * m + 600 * l, 1700 + 600 * a + 2000 * b + 1000 * m + 8000 * l));
+  assert.ok(Math.abs(pgLoadout(body, guns, base, { slots: 2, power: 3 }).eff - top) < 1e-6);
+  const r = pgCompute(d), at = id => r.battles.find(b => b.step.id === id); assert.ok(r.battles.length > 25); assert.deepEqual(r.unknown, []);
+  assert.ok(r.battles.every((b, i) => b.force > 0 && (!i || b.player.force >= r.battles[i - 1].player.force)), 'la nave non peggiora mai');
+  assert.deepEqual([at('SY00Q02_B').player.body, at('SY01Q05_B').player.body, at('SY01Q16_G').player.body], ['Evo', 'Lizard Moon', 'Zephyros']);
+  assert.ok(!at('SY01Q05_G').foes.some(e => /FI_SH/.test(e.id)), 'gli alleati non contano');
+  const ids = new Set(d.steps.map(x => x.id)); [...Object.values(PG_STATIONS), ...Object.keys(PG_CENSUS)].forEach(x => assert.ok(ids.has(x), x));
+  // cambia con i dati: un nemico più forte o un modulo migliore spostano le curve
+  const e = d.enemies.find(x => x.id === 'EN-DronePirate'), was = at('SY00Q02_B').force; e.dps *= 4; assert.ok(pgCompute(d).battles[0].force > was * 1.5);
+  const g = d.modules.find(x => x.item.ID === 'MOD41-Gatling_S').item; g.DPS = 5000; assert.ok(pgCompute(d).battles.find(b => b.step.id === 'SY00Q13_C').player.damage > at('SY00Q13_C').player.damage);
+});

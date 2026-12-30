@@ -670,7 +670,7 @@ function serveStatic(req, res, urlPath) {
       headers['Cache-Control'] = 'no-cache';
       data = Buffer.from(data.toString('utf8').replace('<p id="appVersion"></p>', '<p id="appVersion">' + (APP_VERSION ? 'v' + APP_VERSION : '') + '</p>'), 'utf8');
     }
-    if (['quest_enemy.js', 'outpost_conquest.js', 'new_enemies.js'].includes(relPosix)) headers['Cache-Control'] = 'no-cache';
+    if (['quest_enemy.js', 'outpost_conquest.js', 'new_enemies.js', 'progression.js'].includes(relPosix)) headers['Cache-Control'] = 'no-cache';
     res.writeHead(200, headers);
     res.end(data);
   });

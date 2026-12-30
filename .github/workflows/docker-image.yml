@@ -20,6 +20,7 @@ on:
       - outpost_conquest.js
       - scripts/outpost_conquest.js
       - new_enemies.js
+      - progression.js
       - scripts/new_enemies.js
       - scripts/unreal_enemies.js
       - scripts/unreal/enemies_sync.py

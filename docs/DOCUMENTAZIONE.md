@@ -8,6 +8,16 @@ Ultimo aggiornamento: 2026-12-30, **versione 0.2.31** (tutti i dati del gioco co
 > cambia comportamento, API, schema dati, script o deploy, e tiene traccia dello stato
 > delle implementazioni (§8). Il `README.md` resta la guida rapida d'uso.
 
+## 0-terdecies. Scheda Progressione (2026-12-30)
+
+- **DATABASE › Progressione**, accanto a Crediti e Mining. Sola lettura, tutto in `progression.js`: nessuna tabella, nessuna API. Si ricalcola dai dati dell'app a ogni apertura.
+- **Asse orizzontale**: le battaglie della storia principale, nell'ordine dei requisiti (`pgStory`, a partire dalla prima quest MANDATORY). Le quest principali che la catena non raggiunge restano fuori e sono contate nella nota della pagina.
+- **Primo grafico**: difficoltà delle battaglie e forza del giocatore, stessa unità: √(vita × danni al secondo). Per le battaglie somma tutti i nemici del passo al loro tier (`qeGroupTotals`, alleati esclusi); la linea spessa è la media su 5 battaglie, i punti sono le singole battaglie.
+- **Secondo grafico**: danno e vita del giocatore, come multipli della nave iniziale.
+- **Nave del giocatore** (`pgLoadout`): la più forte fra i corpi e i moduli sbloccati prima di quella battaglia. Limiti: posti (`SocketValue`, `MaxP2`, `MaxP3`, splitter compresi), potenza, un posto per il motore e uno per il lanciarazzi. Il danno è contro 5.500 di scafo e 5.000 di scudo con i moltiplicatori di `projectile_damage.json`; razzi e SHO-Gun esclusi; crediti e secondarie non considerati.
+- **Valori stimati, scritti a mano**: `PG_STATIONS` (stazioni la cui registrazione non è un passo di quest) e `PG_CENSUS` (nemici piazzati nei livelli che i passi non elencano; valgono solo finché il passo è vuoto). Nella pagina hanno l'asterisco.
+- **Limiti**: usa i nemici che ci sono oggi nei passi, non i nuovi pawn; le ondate di un passo sono sommate; mancano il serpente di SY01Q32 e le navi capitali di SY01Q35; per l'evento della discarica (SY00Q05_A1) il tier non è nel censimento ed è messo a 0.
+
 ## 0-duodecies. Tutti i dati del gioco collegati a Unreal (2026-12-30, v0.2.31)
 
 - **Dove**: il pulsante **"Scrivi Unreal"** apre il confronto valore per valore, una sezione alla volta. Sostituisce la vecchia procedura a passi, che era bloccata. Si applica solo la sezione visibile.

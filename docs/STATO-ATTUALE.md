@@ -1,6 +1,6 @@
 # Stato attuale: da leggere per primo quando si riprende
 
-Data: **2026-12-30**. Versione **0.2.32**, su GitHub e online. I dati online sono allineati a Unreal.
+Data: **2026-12-30**. Versione **0.2.33**, su GitHub e online. I dati online sono allineati a Unreal.
 
 Questo file dice a che punto siamo. I dettagli tecnici sono in `DOCUMENTAZIONE.md` (§0-duodecies per il collegamento con Unreal). Le parti più vecchie degli altri documenti possono essere superate: se si contraddicono, vale questo file.
 
@@ -80,16 +80,15 @@ Questo file dice a che punto siamo. I dettagli tecnici sono in `DOCUMENTAZIONE.m
 - **"Non usati o da parte"**, in fondo alle pagine Modules, Item, Consumable e Collectable: `MOD28-HeatShield`, `COL-WeaponCoolerA_S`, `COL-WeaponCoolerA_M`, `COL-WeaponCoolerA_L`, `COL-WeaponCoolerB`, `COL-AimBoost_S`, `COL-RocketsRecharge`, `PY-P1_P1_M`, `PY-P1_P2_M`, `MOD07-Gun_S_06`, `MOD11b-Laser_L_Poor`, `MOD21b-Gatling_02_Poor`, `MOD41a-Gatling_S_Poor`, `MOD00a-InternalEngine_01`, `MOD10a-IntLaser`, `MOD16-MineDropper`, `MOD37-StdToolbox`, `MOD56-Organic_S`, `MOD56c-Organic_Starting` (elenco `aside`). I moduli senza riga in Modules si vedono lì.
 - **"Da risolvere" non c'è più**. I controlli restano solo per i test (`/api/quality`); i punti decisi sono in `scripts/quality_checks.js`.
 - **Widget e RPB**: due blocchi, usati e non usati (usato = assegnato ad almeno una identity). Le colonne con lo stesso valore in tutte le righe stanno in fondo, chiuse in "Uguali per tutti".
-- **Menu DATABASE**: Quest, Identities, Outpost Conquest, New Enemies | Stations, Modules, Item, Consumable, Collectable | Events, Difficoltà, Crediti e Mining | Localization, Enemies vecchi.
+- **Menu DATABASE**: Quest, Identities, Outpost Conquest, New Enemies | Stations, Modules, Item, Consumable, Collectable | Events, Difficoltà, Crediti e Mining, Progressione (0.2.33) | Localization, Enemies vecchi.
 
 ## Prossimi lavori
 
 1. Provare il primo invio vero verso Unreal, un valore per sezione.
 2. Correggere in Unreal i quattro valori della tabella qui sopra, dove serve.
 3. Decidere se cancellare da Unreal gli asset delle 95 tolte dall'app.
-4. Aggiungere la pagina Progressione accanto a Crediti e Mining (in preparazione).
-5. Riempire la pagina Crediti e Mining: i dati li decide Plinio.
-6. Mettere nell'interfaccia la modifica dei nemici di un passo.
-7. Provare in gioco Facile e Difficile con le navi nuove.
-8. Decidere se togliere da Unreal gli importatori dal foglio Google.
-9. Alla fine di tutto: la modifica rimandata al TS manager.
+4. Riempire la pagina Crediti e Mining: i dati li decide Plinio.
+5. Mettere nell'interfaccia la modifica dei nemici di un passo.
+6. Provare in gioco Facile e Difficile con le navi nuove.
+7. Decidere se togliere da Unreal gli importatori dal foglio Google.
+8. Alla fine di tutto: la modifica rimandata al TS manager.
